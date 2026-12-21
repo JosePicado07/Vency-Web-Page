@@ -170,6 +170,7 @@
   opacity: 0;
   pointer-events: none;
   overscroll-behavior: none;
+  will-change: opacity; /* capa lista antes de animar: evita perder el primer cuadro */
   transition: opacity 0.25s ease-out; /* cierre: más corto que la apertura */
   padding: 0;
 }
@@ -199,6 +200,7 @@
   transform: translateY(100%); /* sube desde abajo, igual que el gesto de cerrar */
   transition: transform 0.25s cubic-bezier(0.4, 0, 1, 1); /* cierre: acelera hacia afuera */
   max-height: 92dvh;
+  will-change: transform;
   overflow-y: auto;
 }
 .fmt-overlay.is-open .fmt-modal { transform: translateY(0); transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1); }
@@ -259,6 +261,7 @@
   background: color-mix(in oklch, var(--atelier-stone) 28%, var(--botanical-parchment));
   border-radius: 0;
   margin-bottom: 1rem;
+  isolation: isolate; /* el multiply de la foto se mezcla solo dentro de este recuadro */
 }
 .fmt-modal__img {
   width: 100%;
@@ -505,3 +508,6 @@
 @media (prefers-reduced-motion: reduce) {
   .fmt-overlay, .fmt-modal { transition-duration: 0.01ms !important; }
 }
+
+/* TEMPORAL (diagnóstico): /catalogo?noblend quita el multiply para comparar fluidez. Se borra antes del merge. */
+html.no-blend .fmt-modal__img, html.no-blend .cat-entry__img { mix-blend-mode: normal; }
