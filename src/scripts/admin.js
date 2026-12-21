@@ -103,12 +103,53 @@
   var fragList      = document.getElementById('js-frag-list');
   var fragSentinel  = document.getElementById('js-frag-sentinel');
 
-  // Importar textos "a qué huele" desde un JSON [{brand, name, texto}]. Empareja por marca+nombre,
-  // no pisa textos ya escritos y conserva Nuevo/temporada.
-  (function setupStoryImport() {
+  // Texto "a qué huele" de un perfume: el guardado en el admin, o si no hay, el borrador de stories-data.js.
+  function storyOf(it) {
+    return ((_tags[it.id] || {}).historia || (window.VENCY_STORIES || {})[it.id] || '').trim();
+  }
+
+  // Exportar / importar los textos "a qué huele" en CSV (se abre y edita en Excel o Google Sheets).
+  // Importa solo las filas que cambiaron; conserva Nuevo/temporada; empareja por id (o marca+nombre).
+  (function setupStoryExport() {
     if (!searchInput || !searchInput.parentNode) return;
+    function csvCell(v) { return '"' + String(v == null ? '' : v).replace(/"/g, '""').replace(/\r?\n/g, ' ') + '"'; }
+    function parseCsv(text) {
+      text = text.replace(/^\uFEFF/, '');
+      var first = text.split(/\r?\n/, 1)[0];
+      var sep = [';', ',', '\t'].sort(function (a, b) { return first.split(b).length - first.split(a).length; })[0];
+      var rows = [], row = [], cell = '', q = false, i, c;
+      for (i = 0; i < text.length; i++) {
+        c = text[i];
+        if (q) {
+          if (c === '"') { if (text[i + 1] === '"') { cell += '"'; i++; } else q = false; } else cell += c;
+        } else if (c === '"') q = true;
+        else if (c === sep) { row.push(cell); cell = ''; }
+        else if (c === '\n' || c === '\r') {
+          if (c === '\r' && text[i + 1] === '\n') i++;
+          row.push(cell); cell = ''; if (row.some(function (x) { return x.trim(); })) rows.push(row); row = [];
+        } else cell += c;
+      }
+      row.push(cell); if (row.some(function (x) { return x.trim(); })) rows.push(row);
+      return rows;
+    }
+    var exportBtn = document.createElement('button');
+    exportBtn.type = 'button'; exportBtn.className = 'sol-btn sol-btn--edit'; exportBtn.textContent = 'Exportar textos "a qué huele"';
+    exportBtn.addEventListener('click', function () {
+      var lines = [['id', 'marca', 'nombre', 'notas', 'texto', 'origen'].join(';')];
+      solAllItems.forEach(function (it) {
+        var t = storyOf(it);
+        var origen = (_tags[it.id] || {}).historia ? 'admin' : (t ? 'borrador' : 'vacío');
+        lines.push([it.id, it.brand, it.name, it.notes, t, origen].map(csvCell).join(';'));
+      });
+      var blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(blob); a.download = 'textos-a-que-huele.csv';
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+      showToast('Exportados ' + (lines.length - 1) + ' perfumes');
+    });
     var file = document.createElement('input');
-    file.type = 'file'; file.accept = '.json,application/json'; file.hidden = true;
+    file.type = 'file'; file.accept = '.csv,.txt,.json,text/csv,application/json'; file.hidden = true;
     var btn = document.createElement('button');
     btn.type = 'button'; btn.className = 'sol-btn sol-btn--edit'; btn.textContent = 'Importar textos "a qué huele"';
     btn.addEventListener('click', function () { file.click(); });
@@ -116,20 +157,36 @@
       var f = file.files[0]; file.value = '';
       if (!f) return;
       f.text().then(function (txt) {
-        var list = JSON.parse(txt);
-        if (!Array.isArray(list)) throw new Error('formato');
-        var byKey = {};
-        solAllItems.forEach(function (it) { byKey[(it.brand || '').toLowerCase() + '|' + it.name.toLowerCase()] = it; });
-        var todo = [], missing = 0, skipped = 0;
+        var list;
+        if (/^\s*[\[{]/.test(txt)) { list = JSON.parse(txt); if (!Array.isArray(list)) throw new Error('formato'); }
+        else {
+          var rows = parseCsv(txt);
+          var head = rows.shift().map(function (h) { return h.trim().toLowerCase(); });
+          var col = function (names) { for (var k = 0; k < names.length; k++) { var ix = head.indexOf(names[k]); if (ix >= 0) return ix; } return -1; };
+          var ci = col(['id']), cb = col(['marca', 'brand']), cn = col(['nombre', 'name']), ct = col(['texto', 'texto_final']);
+          if (ct < 0 || (ci < 0 && (cb < 0 || cn < 0))) throw new Error('columnas');
+          list = rows.map(function (r) {
+            return { id: ci >= 0 ? r[ci] : '', brand: cb >= 0 ? r[cb] : '', name: cn >= 0 ? r[cn] : '', texto: r[ct] };
+          });
+        }
+        var byId = {}, byKey = {};
+        solAllItems.forEach(function (it) {
+          byId[it.id] = it;
+          byKey[(it.brand || '').toLowerCase() + '|' + it.name.toLowerCase()] = it;
+        });
+        var todo = [], missing = 0, same = 0, empty = 0, tooLong = 0;
         list.forEach(function (e) {
-          var it = byKey[String(e.brand || '').toLowerCase() + '|' + String(e.name || '').toLowerCase()];
-          var texto = String(e.texto || '').trim().slice(0, 600);
-          if (!it || !texto) { missing++; return; }
-          if ((_tags[it.id] || {}).historia) { skipped++; return; }
+          var it = byId[String(e.id || '').trim()] || byKey[String(e.brand || '').trim().toLowerCase() + '|' + String(e.name || '').trim().toLowerCase()];
+          var texto = String(e.texto || '').trim();
+          if (!it) { missing++; return; }
+          if (!texto) { empty++; return; }
+          if (texto.length > 600) { tooLong++; return; }
+          if (texto === storyOf(it)) { same++; return; }
           todo.push({ id: it.id, texto: texto });
         });
-        if (!todo.length) { showToast('Nada que importar (sin coincidencias: ' + missing + ', ya con texto: ' + skipped + ')', true); return; }
-        if (!window.confirm('Se guardarán ' + todo.length + ' textos (sin coincidencia: ' + missing + ', ya tenían texto: ' + skipped + '). ¿Continuar?')) return;
+        var resumen = 'sin cambios: ' + same + ', vacíos: ' + empty + ', más de 600 caracteres: ' + tooLong + ', sin coincidencia: ' + missing;
+        if (!todo.length) { showToast('Nada que importar (' + resumen + ')', true); return; }
+        if (!window.confirm('Se guardarán ' + todo.length + ' textos cambiados (' + resumen + '). ¿Continuar?')) return;
         var done = 0, failed = 0;
         return todo.reduce(function (p, t) {
           return p.then(function () {
@@ -146,8 +203,9 @@
           showToast('Importados: ' + done + (failed ? ' · con error: ' + failed : ''), !!failed);
           renderCatList(searchInput.value);
         });
-      }).catch(function () { showToast('Archivo inválido', true); });
+      }).catch(function () { showToast('Archivo inválido (necesita columnas id o marca+nombre, y texto)', true); });
     });
+    searchInput.parentNode.appendChild(exportBtn);
     searchInput.parentNode.appendChild(btn);
     searchInput.parentNode.appendChild(file);
   })();
@@ -1921,8 +1979,9 @@
     hist.rows = 2;
     hist.maxLength = 600;
     hist.placeholder = 'A qué huele / historia corta (opcional). Se muestra en la pestaña Notas e historia.';
-    hist.value = tg.historia || '';
-    hist.className = 'sol-card__hist';
+    hist.value = storyOf(item);
+    hist.className = 'sol-card__hist' + (!tg.historia && hist.value ? ' is-draft' : '');
+    hist.addEventListener('input', function () { hist.classList.remove('is-draft'); });
 
     function save() {
       var prev = _tags[item.id];
