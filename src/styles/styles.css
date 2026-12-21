@@ -2805,10 +2805,13 @@ a.coll-block:hover .coll-block__cta {
   .cart-drawer {
     transform: none;
     opacity: 0;
-    transition: opacity var(--dur-fast) var(--ease-expo);
+    visibility: hidden; /* cerrado no debe tapar la página ni recibir toques */
+    transition: opacity var(--dur-fast) var(--ease-expo), visibility 0s linear var(--dur-fast);
   }
   .cart-drawer.is-open {
     opacity: 1;
+    visibility: visible;
+    transition-delay: 0s;
   }
 }
 

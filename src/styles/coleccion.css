@@ -169,13 +169,15 @@
   background: oklch(18% 0.01 60 / 0.55);
   opacity: 0;
   pointer-events: none;
-  transition: opacity 0.35s var(--ease-expo);
+  transition: opacity 0.25s ease-out; /* cierre: más corto que la apertura */
   padding: 0;
 }
 @media (prefers-reduced-motion: no-preference) {
   .fmt-overlay { backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); }
 }
-.fmt-overlay.is-open { opacity: 1; pointer-events: auto; }
+.fmt-overlay.is-open { opacity: 1; pointer-events: auto; transition: opacity 0.35s var(--ease-expo); }
+/* En celulares el blur animado es lo más caro de pintar; el fondo ya oscurece. */
+@media (pointer: coarse) { .fmt-overlay { backdrop-filter: none; -webkit-backdrop-filter: none; } }
 
 @media (min-width: 700px) {
   .fmt-overlay { align-items: center; padding: var(--space-md); }
@@ -193,12 +195,12 @@
   /* Asymmetric padding: more top air around the fragrance ID,
      less bottom around the action button. */
   padding: 2.25rem 1.75rem 1.25rem;
-  transform: translateY(24px);
-  transition: transform 0.4s var(--ease-expo);
+  transform: translateY(100%); /* sube desde abajo, igual que el gesto de cerrar */
+  transition: transform 0.25s cubic-bezier(0.4, 0, 1, 1); /* cierre: acelera hacia afuera */
   max-height: 92dvh;
   overflow-y: auto;
 }
-.fmt-overlay.is-open .fmt-modal { transform: translateY(0); }
+.fmt-overlay.is-open .fmt-modal { transform: translateY(0); transition: transform 0.45s var(--ease-expo); }
 
 @media (min-width: 700px) {
   .fmt-modal {
@@ -497,3 +499,8 @@
   cursor: default;
 }
 .fmt-modal__confirm:disabled:hover { background: transparent; }
+
+/* Sin movimiento si el sistema lo pide (también anula los estilos en línea del gesto). */
+@media (prefers-reduced-motion: reduce) {
+  .fmt-overlay, .fmt-modal { transition-duration: 0.01ms !important; }
+}

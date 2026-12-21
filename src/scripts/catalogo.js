@@ -181,13 +181,26 @@
     /* Gestos táctiles (se escuchan en todo el fondo, la hoja puede quedar baja si el contenido es corto):
        arrastrar hacia abajo cierra; deslizar a los lados DENTRO de la hoja cambia de pestaña. */
     (function () {
-      var sx = 0, sy = 0, dy = 0, top = 0, decided = false, horiz = false, drag = false, inSheet = false;
-      function reset() { fmtModal.style.transition = ''; fmtModal.style.transform = ''; }
+      var sx = 0, sy = 0, dy = 0, ly = 0, lt = 0, vy = 0, top = 0, raf = 0, resetT = 0;
+      var decided = false, horiz = false, drag = false, inSheet = false;
+      function reset() {
+        clearTimeout(resetT); cancelAnimationFrame(raf); raf = 0;
+        fmtModal.style.transition = ''; fmtModal.style.transform = ''; fmtModal.style.willChange = '';
+        fmtOverlay.style.transition = ''; fmtOverlay.style.opacity = '';
+      }
+      /* Una sola escritura por cuadro: sigue el refresco de la pantalla (60/90/120 Hz) sin trabajo de más. */
+      function paint() {
+        raf = 0;
+        fmtModal.style.transform = 'translateY(' + Math.max(0, dy) + 'px)';
+        fmtOverlay.style.opacity = String(1 - Math.min(1, Math.max(0, dy) / fmtModal.offsetHeight) * 0.7);
+      }
       fmtOverlay.addEventListener('touchstart', function (e) {
         if (e.touches.length !== 1) return;
+        clearTimeout(resetT);
         inSheet = !!e.target.closest('.fmt-modal');
         sx = e.touches[0].clientX; sy = e.touches[0].clientY;
-        dy = 0; top = fmtModal.scrollTop; decided = false; horiz = false; drag = false;
+        dy = 0; ly = 0; lt = e.timeStamp; vy = 0;
+        top = fmtModal.scrollTop; decided = false; horiz = false; drag = false;
       }, { passive: true });
       fmtOverlay.addEventListener('touchmove', function (e) {
         if (e.touches.length !== 1) return;
@@ -198,22 +211,32 @@
           decided = true;
           horiz = Math.abs(dx) > Math.abs(dy);
           drag = !horiz && dy > 0 && top <= 0; /* solo si el contenido está arriba del todo */
+          if (drag) {
+            fmtModal.style.transition = 'none'; fmtOverlay.style.transition = 'none';
+            fmtModal.style.willChange = 'transform';
+          }
         }
         if (drag) {
-          fmtModal.style.transition = 'none';
-          fmtModal.style.transform = 'translateY(' + Math.max(0, dy) + 'px)';
+          var dt = e.timeStamp - lt;
+          if (dt > 0) { vy = 0.6 * ((dy - ly) / dt) + 0.4 * vy; ly = dy; lt = e.timeStamp; } /* px/ms, suavizada */
+          if (!raf) raf = requestAnimationFrame(paint);
         }
       }, { passive: true });
       fmtOverlay.addEventListener('touchend', function (e) {
         var dx = e.changedTouches[0].clientX - sx;
         if (drag) {
           drag = false;
-          if (dy > 110) {
-            fmtModal.style.transition = 'transform 0.22s ease-out';
+          cancelAnimationFrame(raf); raf = 0;
+          if (dy > 110 || (vy > 0.5 && dy > 20)) { /* arrastre largo o gesto rápido */
+            /* La duración depende de lo que falta y de la velocidad del dedo (tiempo, no cuadros). */
+            var ms = Math.round(Math.min(320, Math.max(160, (fmtModal.offsetHeight - dy) / Math.max(vy, 0.6))));
+            fmtModal.style.transition = 'transform ' + ms + 'ms ease-out';
+            fmtOverlay.style.transition = 'opacity ' + ms + 'ms ease-out';
             fmtModal.style.transform = 'translateY(100%)';
+            fmtOverlay.style.opacity = '0';
             closeFmtModal();
-            setTimeout(reset, 450);
-          } else { reset(); }
+            resetT = setTimeout(reset, ms + 150);
+          } else { reset(); } /* vuelve con la transición normal de la hoja */
           return;
         }
         if (inSheet && decided && horiz && Math.abs(dx) > 60) {
@@ -330,7 +353,7 @@
     fmtConfirm.disabled = true;
     fmtConfirm.textContent = 'Elegí un formato';
     _fmtTrigger = document.activeElement;
-    fmtModal.style.transition = ''; fmtModal.style.transform = ''; /* limpia restos de un arrastre previo */
+    fmtModal.style.transition = ''; fmtModal.style.transform = ''; fmtOverlay.style.transition = ''; fmtOverlay.style.opacity = ''; /* limpia restos de un arrastre previo */
     fmtOverlay.classList.add('is-open');
     /* El gesto/botón "atrás" del celular cierra el modal en vez de salir de la página. */
     if (!_fmtHist) { history.pushState({ vencyFmt: 1 }, ''); _fmtHist = true; }
