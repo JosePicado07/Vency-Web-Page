@@ -103,33 +103,179 @@
   var fragList      = document.getElementById('js-frag-list');
   var fragSentinel  = document.getElementById('js-frag-sentinel');
 
-  // Importar textos "a qué huele" desde un JSON [{brand, name, texto}]. Empareja por marca+nombre,
-  // no pisa textos ya escritos y conserva Nuevo/temporada.
-  (function setupStoryImport() {
-    if (!searchInput || !searchInput.parentNode) return;
+  // Texto "a qué huele" de un perfume: el guardado en el admin, o si no hay, el borrador de stories-data.js.
+  function storyOf(it) {
+    return ((_tags[it.id] || {}).historia || (window.VENCY_STORIES || {})[it.id] || '').trim();
+  }
+
+  // Exportar / importar los textos "a qué huele" en Excel (.xlsx). También se importa CSV o JSON.
+  // Importa solo las filas que cambiaron; conserva Nuevo/temporada; empareja por id (o marca+nombre).
+  (function setupStoryExport() {
+    var anchor = document.querySelector('.sol-show-archived-row'); /* pestaña Catálogo */
+    if (!anchor || !anchor.parentNode) return;
+    var excelP = null;
+    function loadExcel() { /* ExcelJS pesa ~900 KB: solo se carga al exportar/importar */
+      if (window.ExcelJS) return Promise.resolve();
+      if (!excelP) excelP = new Promise(function (ok, fail) {
+        var s = document.createElement('script');
+        s.src = 'scripts/vendor/exceljs.min.js?v=1'; s.onload = ok; s.onerror = function () { excelP = null; fail(new Error('exceljs')); };
+        document.head.appendChild(s);
+      });
+      return excelP;
+    }
+    function parseCsv(text) {
+      text = text.replace(/^\uFEFF/, '');
+      var first = text.split(/\r?\n/, 1)[0];
+      var sep = [';', ',', '\t'].sort(function (a, b) { return first.split(b).length - first.split(a).length; })[0];
+      var rows = [], row = [], cell = '', q = false, i, c;
+      for (i = 0; i < text.length; i++) {
+        c = text[i];
+        if (q) {
+          if (c === '"') { if (text[i + 1] === '"') { cell += '"'; i++; } else q = false; } else cell += c;
+        } else if (c === '"') q = true;
+        else if (c === sep) { row.push(cell); cell = ''; }
+        else if (c === '\n' || c === '\r') {
+          if (c === '\r' && text[i + 1] === '\n') i++;
+          row.push(cell); cell = ''; if (row.some(function (x) { return x.trim(); })) rows.push(row); row = [];
+        } else cell += c;
+      }
+      row.push(cell); if (row.some(function (x) { return x.trim(); })) rows.push(row);
+      return rows;
+    }
+    function rowsToList(rows) { /* filas (la primera es la cabecera) -> [{id, brand, name, texto}] */
+      var head = rows.shift().map(function (h) { return String(h).trim().toLowerCase(); });
+      var col = function (names) { for (var k = 0; k < names.length; k++) { var ix = head.indexOf(names[k]); if (ix >= 0) return ix; } return -1; };
+      var ci = col(['id']), cb = col(['marca', 'brand']), cn = col(['nombre', 'name']), ct = col(['texto', 'texto_final']);
+      if (ct < 0 || (ci < 0 && (cb < 0 || cn < 0))) throw new Error('columnas');
+      return rows.map(function (r) {
+        return { id: ci >= 0 ? r[ci] : '', brand: cb >= 0 ? r[cb] : '', name: cn >= 0 ? r[cn] : '', texto: r[ct] };
+      });
+    }
+    function readFile(f) {
+      if (/\.xlsx$/i.test(f.name)) {
+        return loadExcel().then(function () { return f.arrayBuffer(); }).then(function (buf) {
+          var wb = new window.ExcelJS.Workbook();
+          return wb.xlsx.load(buf).then(function () {
+            var ws = wb.worksheets[0], rows = [];
+            ws.eachRow({ includeEmpty: false }, function (r) {
+              var a = [];
+              for (var c = 1; c <= ws.columnCount; c++) a.push(String(r.getCell(c).text || ''));
+              rows.push(a);
+            });
+            return rowsToList(rows);
+          });
+        });
+      }
+      return f.text().then(function (txt) {
+        if (/^\s*[\[{]/.test(txt)) { var l = JSON.parse(txt); if (!Array.isArray(l)) throw new Error('formato'); return l; }
+        return rowsToList(parseCsv(txt));
+      });
+    }
+    function prettyNotes(n) { /* "citrus,limon" -> "Citrus · Limon" (solo si vienen como lista simple) */
+      n = String(n || '');
+      if (!/^[\w\u00C0-\u017F\-]+(,[\w\u00C0-\u017F\-]+)*$/.test(n)) return n;
+      return n.split(',').map(function (x) { x = x.replace(/-/g, ' '); return x.charAt(0).toUpperCase() + x.slice(1); }).join(' \u00B7 ');
+    }
+    function buildWorkbook() {
+      var INK = 'FF1F2A24', CREAM = 'FFFAF6EC', LINE = 'FFE0DACB';
+      var wb = new window.ExcelJS.Workbook();
+      var ws = wb.addWorksheet('Textos', { views: [{ state: 'frozen', xSplit: 3, ySplit: 1, zoomScale: 110 }] });
+      ws.columns = [
+        { header: 'Revisado', key: 'rev', width: 11 }, { header: 'Marca', key: 'marca', width: 22 },
+        { header: 'Nombre', key: 'nombre', width: 24 }, { header: 'Notas', key: 'notas', width: 34 },
+        { header: 'Texto', key: 'texto', width: 70 }, { header: 'Letras', key: 'letras', width: 8 },
+        { header: 'id', key: 'id', width: 22 }
+      ];
+      var items = solAllItems.slice().sort(function (a, b) {
+        return ((a.brand || 'Vency') + ' ' + a.name).toLowerCase().localeCompare(((b.brand || 'Vency') + ' ' + b.name).toLowerCase());
+      });
+      items.forEach(function (it, i) {
+        var n = i + 2;
+        ws.addRow({ rev: '', marca: it.brand || 'Vency', nombre: it.name, notas: prettyNotes(it.notes), texto: storyOf(it), letras: { formula: 'LEN(E' + n + ')' }, id: it.id });
+      });
+      var last = items.length + 1;
+      ws.getRow(1).height = 24;
+      ws.getRow(1).eachCell(function (c, col) {
+        c.font = { bold: true, color: { argb: 'FFFFFFFF' }, size: 11 };
+        c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: INK } };
+        c.alignment = { vertical: 'middle', horizontal: (col === 1 || col === 6) ? 'center' : 'left' };
+      });
+      for (var r = 2; r <= last; r++) {
+        ws.getRow(r).eachCell({ includeEmpty: true }, function (c, col) {
+          c.alignment = { wrapText: true, vertical: 'top', horizontal: (col === 1 || col === 6) ? 'center' : 'left' };
+          c.border = { bottom: { style: 'thin', color: { argb: LINE } } };
+          if (col === 2) c.font = { bold: true };
+          if (col === 4) c.font = { size: 10, color: { argb: 'FF6B6B6B' } };
+          if (col === 5) c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: CREAM } }; /* columna editable */
+          if (col === 7) c.font = { size: 9, color: { argb: 'FFAAAAAA' } };
+        });
+        ws.getCell('A' + r).dataValidation = { type: 'list', allowBlank: true, formulae: ['"\u2713 Ok,\u270E Corregido"'] };
+      }
+      ws.autoFilter = 'A1:G' + last;
+      ws.addConditionalFormatting({ ref: 'A2:A' + last, rules: [
+        { type: 'expression', formulae: ['LEFT($A2,1)="\u2713"'], style: { fill: { type: 'pattern', pattern: 'solid', bgColor: { argb: 'FFDDEFD9' } }, font: { color: { argb: 'FF2F6B2F' }, bold: true } } },
+        { type: 'expression', formulae: ['LEFT($A2,1)="\u270E"'], style: { fill: { type: 'pattern', pattern: 'solid', bgColor: { argb: 'FFF6E3C8' } }, font: { color: { argb: 'FF9C5B2E' }, bold: true } } }
+      ] });
+      ws.addConditionalFormatting({ ref: 'F2:F' + last, rules: [
+        { type: 'cellIs', operator: 'greaterThan', formulae: ['600'], style: { fill: { type: 'pattern', pattern: 'solid', bgColor: { argb: 'FFF8D0D0' } }, font: { color: { argb: 'FFB00020' }, bold: true } } }
+      ] });
+      var wi = wb.addWorksheet('C\u00F3mo usar');
+      wi.getColumn(1).width = 100;
+      [['Textos "a qu\u00E9 huele" \u00B7 Vency Atelier', 1], ['', 0],
+       ['1. En la hoja "Textos", lee cada fila: Marca, Nombre y Notas te dicen de qu\u00E9 perfume es.', 0],
+       ['2. La columna Texto (fondo crema) es lo que ve el cliente. Si est\u00E1 bien, d\u00E9jalo. Si no, escribe encima.', 0],
+       ['3. En "Revisado" elige: \u2713 Ok (sin cambios) o \u270E Corregido (lo cambiaste). Sirve para llevar la cuenta.', 0],
+       ['4. "Letras" cuenta los caracteres. M\u00E1ximo 600; si pasa, se pone en rojo y no se podr\u00E1 importar.', 0],
+       ['5. No cambies la columna id (gris, al final): es la que usa el admin para saber de qu\u00E9 perfume es cada texto.', 0], ['', 0],
+       ['Para subirlo al admin:', 1],
+       ['Guarda el archivo como Excel (.xlsx) y, en el admin, pesta\u00F1a Cat\u00E1logo > Importar. Solo se guardan las filas que cambiaron.', 0]
+      ].forEach(function (l, i) {
+        var c = wi.getCell(i + 1, 1);
+        c.value = l[0]; c.font = { bold: !!l[1], size: i === 0 ? 13 : 11, color: { argb: INK } }; c.alignment = { wrapText: true, vertical: 'top' };
+      });
+      return wb;
+    }
+    var exportBtn = document.createElement('button');
+    exportBtn.type = 'button'; exportBtn.className = 'sol-btn sol-btn--edit'; exportBtn.textContent = 'Exportar Excel';
+    exportBtn.addEventListener('click', function () {
+      exportBtn.disabled = true;
+      loadExcel().then(function () { return buildWorkbook().xlsx.writeBuffer(); }).then(function (buf) {
+        var a = document.createElement('a');
+        a.href = URL.createObjectURL(new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+        a.download = 'textos-a-que-huele.xlsx';
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+        showToast('Exportados ' + solAllItems.length + ' perfumes');
+      }).catch(function () { showToast('No se pudo generar el Excel. Int\u00E9ntalo de nuevo.', true); })
+        .then(function () { exportBtn.disabled = false; });
+    });
     var file = document.createElement('input');
-    file.type = 'file'; file.accept = '.json,application/json'; file.hidden = true;
+    file.type = 'file'; file.accept = '.xlsx,.csv,.txt,.json,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv,application/json'; file.hidden = true;
     var btn = document.createElement('button');
-    btn.type = 'button'; btn.className = 'sol-btn sol-btn--edit'; btn.textContent = 'Importar textos "a qué huele"';
+    btn.type = 'button'; btn.className = 'sol-btn sol-btn--edit'; btn.textContent = 'Importar';
     btn.addEventListener('click', function () { file.click(); });
     file.addEventListener('change', function () {
       var f = file.files[0]; file.value = '';
       if (!f) return;
-      f.text().then(function (txt) {
-        var list = JSON.parse(txt);
-        if (!Array.isArray(list)) throw new Error('formato');
-        var byKey = {};
-        solAllItems.forEach(function (it) { byKey[(it.brand || '').toLowerCase() + '|' + it.name.toLowerCase()] = it; });
-        var todo = [], missing = 0, skipped = 0;
+      readFile(f).then(function (list) {
+        var byId = {}, byKey = {};
+        solAllItems.forEach(function (it) {
+          byId[it.id] = it;
+          byKey[(it.brand || '').toLowerCase() + '|' + it.name.toLowerCase()] = it;
+        });
+        var todo = [], missing = 0, same = 0, empty = 0, tooLong = 0;
         list.forEach(function (e) {
-          var it = byKey[String(e.brand || '').toLowerCase() + '|' + String(e.name || '').toLowerCase()];
-          var texto = String(e.texto || '').trim().slice(0, 600);
-          if (!it || !texto) { missing++; return; }
-          if ((_tags[it.id] || {}).historia) { skipped++; return; }
+          var it = byId[String(e.id || '').trim()] || byKey[String(e.brand || '').trim().toLowerCase() + '|' + String(e.name || '').trim().toLowerCase()];
+          var texto = String(e.texto || '').trim();
+          if (!it) { missing++; return; }
+          if (!texto) { empty++; return; }
+          if (texto.length > 600) { tooLong++; return; }
+          if (texto === storyOf(it)) { same++; return; }
           todo.push({ id: it.id, texto: texto });
         });
-        if (!todo.length) { showToast('Nada que importar (sin coincidencias: ' + missing + ', ya con texto: ' + skipped + ')', true); return; }
-        if (!window.confirm('Se guardarán ' + todo.length + ' textos (sin coincidencia: ' + missing + ', ya tenían texto: ' + skipped + '). ¿Continuar?')) return;
+        var resumen = 'sin cambios: ' + same + ', vac\u00EDos: ' + empty + ', m\u00E1s de 600 caracteres: ' + tooLong + ', sin coincidencia: ' + missing;
+        if (!todo.length) { showToast('Nada que importar (' + resumen + ')', true); return; }
+        if (!window.confirm('Se guardar\u00E1n ' + todo.length + ' textos cambiados (' + resumen + '). \u00BFContinuar?')) return;
         var done = 0, failed = 0;
         return todo.reduce(function (p, t) {
           return p.then(function () {
@@ -143,13 +289,21 @@
             }).catch(function () { failed++; });
           });
         }, Promise.resolve()).then(function () {
-          showToast('Importados: ' + done + (failed ? ' · con error: ' + failed : ''), !!failed);
-          renderCatList(searchInput.value);
+          showToast('Importados: ' + done + (failed ? ' \u00B7 con error: ' + failed : ''), !!failed);
+          renderCatList(searchInput ? searchInput.value : '');
         });
-      }).catch(function () { showToast('Archivo inválido', true); });
+      }).catch(function () { showToast('Archivo inv\u00E1lido (necesita columnas id o marca+nombre, y texto)', true); });
     });
-    searchInput.parentNode.appendChild(btn);
-    searchInput.parentNode.appendChild(file);
+    var bar = document.createElement('div');
+    bar.className = 'sol-texts-bar';
+    var info = document.createElement('div');
+    info.className = 'sol-texts-bar__info';
+    info.innerHTML = '<strong>Textos "a qu\u00E9 huele"</strong><span>Desc\u00E1rgalos todos en Excel, corr\u00EDgelos y s\u00FAbelos de nuevo. Solo se guardan los que cambiaron.</span>';
+    var btns = document.createElement('div');
+    btns.className = 'sol-texts-bar__btns';
+    btns.appendChild(exportBtn); btns.appendChild(btn); btns.appendChild(file);
+    bar.appendChild(info); bar.appendChild(btns);
+    anchor.parentNode.insertBefore(bar, anchor);
   })();
   var invListEl     = document.getElementById('js-inv-list');
   var invSentinel   = document.getElementById('js-inv-sentinel');
@@ -1747,19 +1901,8 @@
     }
     body.appendChild(meta);
 
-    if (item.notes) {
-      var notesP = document.createElement('p');
-      notesP.className = 'sol-card__notes';
-      notesP.textContent = item.notes;
-      body.appendChild(notesP);
-    } else if (isKV && kvEntry && kvEntry.notes) {
-      var notesP = document.createElement('p');
-      notesP.className = 'sol-card__notes';
-      notesP.textContent = kvEntry.notes;
-      body.appendChild(notesP);
-    }
-    body.appendChild(buildTagControls(item));
-    body.appendChild(buildReviewControls(item));
+    var chips = buildNoteChips(item.notes || (isKV && kvEntry && kvEntry.notes) || '');
+    if (chips) body.appendChild(chips);
     card.appendChild(body);
 
     // Actions
@@ -1862,6 +2005,7 @@
     actions.appendChild(delBtn);
 
     card.appendChild(actions);
+    card.appendChild(buildWebInfo(item)); /* ocupa todo el ancho, debajo de la fila de la tarjeta */
     return card;
   }
 
@@ -1895,63 +2039,34 @@
   }
 
   // Etiquetas que se muestran en el catálogo del sitio: "Nuevo" y temporada.
-  function buildTagControls(item) {
-    var tg = _tags[item.id] || {};
-    var wrap = document.createElement('div');
-    wrap.className = 'sol-card__tags';
+  // ── Ficha del sitio por perfume: etiquetas, "a qué huele" y reseñas ─────────────
+  var SEASONS = [['', 'Sin temporada'], ['verano', 'Verano'], ['invierno', 'Invierno'], ['todo', 'Todo el año']];
 
-    var cb = document.createElement('input');
-    cb.type = 'checkbox';
-    cb.checked = !!tg.nuevo;
-    var lbl = document.createElement('label');
-    lbl.appendChild(cb);
-    lbl.appendChild(document.createTextNode(' Nuevo'));
+  function el(tag, cls, text) {
+    var n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text != null) n.textContent = text;
+    return n;
+  }
+  function avgOf(list) { return list.length ? list.reduce(function (s, r) { return s + r.estrellas; }, 0) / list.length : 0; }
+  function fmtAvg(n) { return n.toFixed(1).replace('.', ','); }
+  function stars(n) { return '\u2605'.repeat(n) + '\u2606'.repeat(5 - n); }
+  function todayISO() { var d = new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
 
-    var sel = document.createElement('select');
-    [['', 'Sin temporada'], ['verano', 'Verano'], ['invierno', 'Invierno'], ['todo', 'Todo el año']].forEach(function (o) {
-      var op = document.createElement('option');
-      op.value = o[0];
-      op.textContent = o[1];
-      if (o[0] === (tg.temporada || '')) op.selected = true;
-      sel.appendChild(op);
-    });
-
-    // Historia corta del perfume (pestaña "Notas e historia" del modal).
-    var hist = document.createElement('textarea');
-    hist.rows = 2;
-    hist.maxLength = 600;
-    hist.placeholder = 'A qué huele / historia corta (opcional). Se muestra en la pestaña Notas e historia.';
-    hist.value = tg.historia || '';
-    hist.className = 'sol-card__hist';
-
-    function save() {
-      var prev = _tags[item.id];
-      var next = { nuevo: cb.checked, temporada: sel.value, historia: hist.value.trim() };
-      _tags[item.id] = next;
-      fetch('/api/catalog-tags', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id: item.id, nuevo: next.nuevo, temporada: next.temporada, historia: next.historia, tok: token })
-      }).then(function (r) { if (!r.ok) throw r; })
-        .catch(function (r) {
-          _tags[item.id] = prev;
-          cb.checked = !!(prev && prev.nuevo);
-          sel.value = (prev && prev.temporada) || '';
-          hist.value = (prev && prev.historia) || '';
-          showToast(adminErrorMsg(r), true);
-        });
+  // Notas del perfume como etiquetas (si vienen como lista); si es una frase, como texto.
+  function buildNoteChips(notes) {
+    var parts = String(notes || '').split(/\s*[,\u00B7]\s*/).filter(Boolean);
+    if (!parts.length) return null;
+    var box = el('div', 'sol-notes');
+    box.appendChild(el('span', 'sol-notes__label', 'Notas'));
+    if (parts.length > 1 && parts.every(function (p) { return p.length <= 30; })) {
+      parts.forEach(function (p) { p = p.replace(/-/g, ' '); box.appendChild(el('span', 'sol-chip sol-chip--note', p.charAt(0).toUpperCase() + p.slice(1))); });
+    } else {
+      box.appendChild(el('span', 'sol-notes__text', parts.join(', ')));
     }
-    cb.addEventListener('change', save);
-    sel.addEventListener('change', save);
-    hist.addEventListener('change', save);
-
-    wrap.appendChild(lbl);
-    wrap.appendChild(sel);
-    wrap.appendChild(hist);
-    return wrap;
+    return box;
   }
 
-  // Reseñas de clientes: el admin carga solo las que el cliente autorizó publicar.
   function postReview(payload, onOk) {
     payload.tok = token;
     fetch('/api/catalog-reviews', {
@@ -1963,60 +2078,174 @@
       .catch(function (r) { showToast(adminErrorMsg(r), true); });
   }
 
+  // Solo recarga los datos: cada ficha se redibuja sola (no se pierde la posición en la lista).
   function reloadReviews() {
     return fetch('/api/catalog-reviews', { cache: 'no-store' })
       .then(function (r) { return r.json(); })
-      .then(function (d) { _reviews = d.reviews || {}; renderCatList(searchInput ? searchInput.value : ''); });
+      .then(function (d) { _reviews = d.reviews || {}; });
   }
 
-  function buildReviewControls(item) {
-    var list = _reviews[item.id] || [];
-    var wrap = document.createElement('details');
-    wrap.className = 'sol-card__reviews';
-    var sum = document.createElement('summary');
-    sum.textContent = 'Reseñas (' + list.length + ')';
-    wrap.appendChild(sum);
-
-    list.forEach(function (r) {
-      var row = document.createElement('div');
-      row.className = 'sol-review';
-      var txt = document.createElement('span');
-      txt.textContent = '\u2605'.repeat(r.estrellas) + ' ' + r.alias + ' · ' + r.fecha + ' — ' + r.texto;
-      var del = document.createElement('button');
-      del.type = 'button';
-      del.className = 'sol-btn sol-btn--delete';
-      del.textContent = 'Borrar';
-      del.addEventListener('click', function () {
-        postReview({ action: 'delete', id: item.id, rid: r.rid });
+  // Reseñas de clientes: el admin carga solo las que el cliente autorizó publicar.
+  function buildReviewsSection(item, onChange) {
+    var box = el('div', 'sol-rev');
+    function render() {
+      var list = _reviews[item.id] || [];
+      box.innerHTML = '';
+      box.appendChild(el('div', 'sol-rev__sum', list.length ? '\u2605 ' + fmtAvg(avgOf(list)) + ' \u00B7 ' + list.length + (list.length === 1 ? ' rese\u00F1a' : ' rese\u00F1as') : 'A\u00FAn sin rese\u00F1as'));
+      list.forEach(function (r) {
+        var row = el('div', 'sol-rev__item');
+        var top = el('div', 'sol-rev__top');
+        top.appendChild(el('span', 'sol-rev__stars', stars(r.estrellas)));
+        top.appendChild(el('span', 'sol-rev__who', r.alias + ' \u00B7 ' + r.fecha));
+        var del = el('button', 'sol-rev__del', 'Borrar');
+        del.type = 'button';
+        del.addEventListener('click', function () {
+          if (!window.confirm('\u00BFBorrar esta rese\u00F1a de ' + r.alias + '? No se puede deshacer.')) return;
+          postReview({ action: 'delete', id: item.id, rid: r.rid }, function () { render(); onChange(); });
+        });
+        top.appendChild(del);
+        row.appendChild(top);
+        row.appendChild(el('p', 'sol-rev__text', r.texto));
+        box.appendChild(row);
       });
-      row.appendChild(txt);
-      row.appendChild(del);
-      wrap.appendChild(row);
-    });
 
-    var form = document.createElement('form');
-    form.className = 'sol-review-form';
-    form.innerHTML =
-      '<select name="estrellas" aria-label="Estrellas">' +
-        '<option value="5">5 estrellas</option><option value="4">4 estrellas</option><option value="3">3 estrellas</option>' +
-        '<option value="2">2 estrellas</option><option value="1">1 estrella</option></select>' +
-      '<input name="alias" maxlength="40" placeholder="Alias del cliente" required>' +
-      '<input name="fecha" type="date" required>' +
-      '<textarea name="texto" maxlength="500" rows="2" placeholder="Texto de la reseña" required></textarea>' +
-      '<label><input name="consentimiento" type="checkbox"> El cliente autorizó publicar esta reseña</label>' +
-      '<button class="sol-btn sol-btn--edit" type="submit">Agregar reseña</button>';
-    form.addEventListener('submit', function (e) {
-      e.preventDefault();
-      var f = form.elements;
-      if (!f.consentimiento.checked) { showToast('Falta el consentimiento del cliente', true); return; }
-      postReview({
-        action: 'add', id: item.id, consentimiento: true,
-        estrellas: Number(f.estrellas.value), alias: f.alias.value,
-        fecha: f.fecha.value, texto: f.texto.value
-      }, function () { showToast('Reseña agregada'); });
+      var form = el('form', 'sol-rev__form');
+      form.appendChild(el('div', 'sol-rev__formtitle', 'Agregar rese\u00F1a'));
+      var starsRow = el('div', 'sol-starpick');
+      starsRow.setAttribute('role', 'radiogroup');
+      starsRow.setAttribute('aria-label', 'Estrellas');
+      var val = 5, starBtns = [];
+      function paint() { starBtns.forEach(function (b, i) { b.classList.toggle('is-on', i < val); b.setAttribute('aria-checked', String(i + 1 === val)); }); }
+      for (var i = 1; i <= 5; i++) {
+        (function (n) {
+          var b = el('button', 'sol-starpick__btn', '\u2605');
+          b.type = 'button'; b.setAttribute('role', 'radio'); b.setAttribute('aria-label', n + (n === 1 ? ' estrella' : ' estrellas'));
+          b.addEventListener('click', function () { val = n; paint(); });
+          starBtns.push(b); starsRow.appendChild(b);
+        })(i);
+      }
+      paint();
+      form.appendChild(starsRow);
+      var line = el('div', 'sol-rev__row');
+      var alias = el('input'); alias.name = 'alias'; alias.maxLength = 40; alias.placeholder = 'Alias (ej. Mar\u00EDa G.)'; alias.required = true;
+      var fecha = el('input'); fecha.name = 'fecha'; fecha.type = 'date'; fecha.required = true; fecha.value = todayISO();
+      line.appendChild(alias); line.appendChild(fecha);
+      form.appendChild(line);
+      var texto = el('textarea'); texto.name = 'texto'; texto.maxLength = 500; texto.rows = 3; texto.placeholder = 'Lo que dijo el cliente'; texto.required = true;
+      form.appendChild(texto);
+      var cnt = el('div', 'sol-count', '0/500');
+      texto.addEventListener('input', function () { cnt.textContent = texto.value.length + '/500'; });
+      form.appendChild(cnt);
+      var consent = el('label', 'sol-rev__consent');
+      var cb = el('input'); cb.type = 'checkbox'; cb.name = 'consentimiento';
+      consent.appendChild(cb);
+      consent.appendChild(document.createTextNode(' El cliente autoriz\u00F3 publicar esta rese\u00F1a'));
+      form.appendChild(consent);
+      var submit = el('button', 'sol-btn sol-btn--edit', 'Agregar rese\u00F1a'); submit.type = 'submit';
+      form.appendChild(submit);
+      form.addEventListener('submit', function (e) {
+        e.preventDefault();
+        if (!cb.checked) { showToast('Falta el consentimiento del cliente', true); return; }
+        postReview({ action: 'add', id: item.id, consentimiento: true, estrellas: val, alias: alias.value, fecha: fecha.value, texto: texto.value },
+          function () { showToast('Rese\u00F1a agregada'); render(); onChange(); });
+      });
+      box.appendChild(form);
+    }
+    render();
+    return box;
+  }
+
+  // Panel desplegable: la fila de estado se ve siempre; las secciones se abren para editar.
+  function buildWebInfo(item) {
+    var tg = _tags[item.id] || {};
+    var state = { nuevo: !!tg.nuevo, temporada: tg.temporada || '', historia: tg.historia || '' };
+    var det = el('details', 'sol-web');
+    var sum = el('summary', 'sol-web__sum');
+    det.appendChild(sum);
+
+    function chip(text, kind) { return el('span', 'sol-chip sol-chip--' + kind, text); }
+    function refresh() {
+      sum.innerHTML = '';
+      var chips = el('span', 'sol-web__chips');
+      if (state.nuevo) chips.appendChild(chip('Nuevo', 'nuevo'));
+      if (state.temporada) chips.appendChild(chip(SEASONS.filter(function (s) { return s[0] === state.temporada; })[0][1], 'season'));
+      var rv = _reviews[item.id] || [];
+      if (rv.length) chips.appendChild(chip('\u2605 ' + fmtAvg(avgOf(rv)) + ' (' + rv.length + ')', 'rating'));
+      if (state.historia) chips.appendChild(chip('Texto listo', 'ok'));
+      else if ((window.VENCY_STORIES || {})[item.id]) chips.appendChild(chip('Texto borrador', 'draft'));
+      else chips.appendChild(chip('Sin texto', 'empty'));
+      sum.appendChild(chips);
+      sum.appendChild(el('span', 'sol-web__edit', 'Editar ficha'));
+    }
+
+    var body = el('div', 'sol-web__body');
+
+    // 1) Etiquetas
+    var sec1 = el('section', 'sol-sec');
+    sec1.appendChild(el('h4', 'sol-sec__title', 'Etiquetas'));
+    var row1 = el('div', 'sol-sec__row');
+    var swWrap = el('label', 'sol-switch');
+    var cb = el('input', 'sol-show-archived-toggle'); cb.type = 'checkbox'; cb.setAttribute('role', 'switch'); cb.checked = state.nuevo;
+    swWrap.appendChild(cb); swWrap.appendChild(el('span', null, 'Nuevo'));
+    row1.appendChild(swWrap);
+    var seg = el('div', 'sol-seg'); seg.setAttribute('role', 'radiogroup'); seg.setAttribute('aria-label', 'Temporada');
+    var segBtns = SEASONS.map(function (s) {
+      var b = el('button', 'sol-seg__btn', s[1]); b.type = 'button'; b.setAttribute('role', 'radio'); b.dataset.val = s[0];
+      b.addEventListener('click', function () { state.temporada = s[0]; paintSeg(); save(); });
+      seg.appendChild(b); return b;
     });
-    wrap.appendChild(form);
-    return wrap;
+    function paintSeg() { segBtns.forEach(function (b) { var on = b.dataset.val === state.temporada; b.classList.toggle('is-on', on); b.setAttribute('aria-checked', String(on)); }); }
+    paintSeg();
+    row1.appendChild(seg);
+    sec1.appendChild(row1);
+    body.appendChild(sec1);
+
+    // 2) A qué huele
+    var sec2 = el('section', 'sol-sec');
+    var t2 = el('h4', 'sol-sec__title', 'A qu\u00E9 huele');
+    var saved = el('span', 'sol-sec__saved'); saved.setAttribute('role', 'status');
+    t2.appendChild(saved);
+    sec2.appendChild(t2);
+    var hist = el('textarea', 'sol-card__hist');
+    hist.rows = 4; hist.maxLength = 600;
+    hist.placeholder = 'Dos o cuatro frases sobre c\u00F3mo huele. Se muestra en la pesta\u00F1a "Notas e historia" del sitio.';
+    hist.value = storyOf(item);
+    if (!state.historia && hist.value) hist.classList.add('is-draft');
+    var cnt2 = el('div', 'sol-count', hist.value.length + '/600');
+    var hint = el('div', 'sol-sec__hint');
+    function paintHint() { hint.textContent = (!state.historia && hist.value && hist.classList.contains('is-draft')) ? 'Es un borrador. Si lo editas, se guarda como texto final.' : ''; }
+    paintHint();
+    hist.addEventListener('input', function () { hist.classList.remove('is-draft'); cnt2.textContent = hist.value.length + '/600'; paintHint(); });
+    sec2.appendChild(hist); sec2.appendChild(cnt2); sec2.appendChild(hint);
+    body.appendChild(sec2);
+
+    // 3) Rese\u00F1as
+    var sec3 = el('section', 'sol-sec');
+    sec3.appendChild(el('h4', 'sol-sec__title', 'Rese\u00F1as'));
+    sec3.appendChild(buildReviewsSection(item, refresh));
+    body.appendChild(sec3);
+    det.appendChild(body);
+
+    function save() {
+      var prev = _tags[item.id];
+      state.nuevo = cb.checked; state.historia = hist.value.trim();
+      _tags[item.id] = { nuevo: state.nuevo, temporada: state.temporada, historia: state.historia };
+      refresh();
+      fetch('/api/catalog-tags', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: item.id, nuevo: state.nuevo, temporada: state.temporada, historia: state.historia, tok: token })
+      }).then(function (r) { if (!r.ok) throw r; saved.textContent = 'Guardado \u2713'; setTimeout(function () { saved.textContent = ''; }, 2500); paintHint(); })
+        .catch(function (r) {
+          _tags[item.id] = prev; state.nuevo = !!(prev && prev.nuevo); state.temporada = (prev && prev.temporada) || ''; state.historia = (prev && prev.historia) || '';
+          cb.checked = state.nuevo; paintSeg(); hist.value = (prev && prev.historia) || storyOf(item); refresh();
+          showToast(adminErrorMsg(r), true);
+        });
+    }
+    cb.addEventListener('change', save);
+    hist.addEventListener('change', save);
+    refresh();
+    return det;
   }
 
   function renderCatList(query) {
