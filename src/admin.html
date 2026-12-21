@@ -204,7 +204,7 @@
     .sol-card {
       background: oklch(98% 0.005 90); border: 1px solid var(--border-subtle);
       border-radius: 9px; padding: .9rem; margin-bottom: .6rem;
-      display: flex; align-items: flex-start; gap: .85rem;
+      display: flex; flex-wrap: wrap; align-items: flex-start; gap: .85rem;
       transition: border-color .15s;
     }
     .sol-card:hover { border-color: var(--border); }
@@ -212,7 +212,7 @@
       width: 56px; height: 56px; object-fit: cover; border-radius: 7px;
       flex-shrink: 0; background: oklch(93% 0.008 90);
     }
-    .sol-card__body { flex: 1 1 auto; min-width: 0; }
+    .sol-card__body { flex: 1 1 0; min-width: 0; }
     .sol-card__head { display: flex; align-items: center; gap: .4rem; flex-wrap: wrap; margin-bottom: .3rem; }
     .sol-card__brand { font-weight: 700; font-size: .875rem; color: var(--volcanic-ink); }
     .sol-card__sep   { opacity: .3; color: var(--volcanic-ink); }
@@ -232,34 +232,62 @@
       white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-style: italic;
     }
     /* Etiquetas del catálogo público (Nuevo / temporada) */
-    .sol-card__tags {
-      display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .75rem; margin-top: .5rem;
-      font-size: .66rem; font-weight: 700; text-transform: uppercase; letter-spacing: .06em;
-      color: var(--volcanic-ink);
-    }
-    .sol-card__tags label { display: inline-flex; align-items: center; gap: .35rem; cursor: pointer; }
-    .sol-card__tags input[type=checkbox] { width: 1rem; height: 1rem; accent-color: #9a5b2e; cursor: pointer; }
-    .sol-card__tags select {
-      font: inherit; font-size: .66rem; min-height: 32px; padding: .3rem .7rem;
-      border: 1px solid #9a5b2e; border-radius: 20px; background: transparent;
-      color: var(--volcanic-ink); cursor: pointer;
-    }
-    /* Reseñas del catálogo (solo aprobadas, cargadas por el admin) */
-    .sol-card__reviews { margin-top: .5rem; font-size: .72rem; color: var(--volcanic-ink); }
-    .sol-card__reviews > summary { cursor: pointer; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; font-size: .66rem; min-height: 32px; display: flex; align-items: center; }
-    .sol-review { display: flex; gap: .5rem; align-items: flex-start; justify-content: space-between; padding: .35rem 0; border-top: 1px solid #d6d1c4; }
-    .sol-review-form { display: grid; gap: .4rem; margin-top: .5rem; }
-    .sol-review-form input, .sol-review-form select, .sol-review-form textarea {
-      font: inherit; font-size: .75rem; padding: .35rem .5rem; border: 1px solid #c9c4b8; border-radius: 6px; background: #fff; color: var(--volcanic-ink);
-    }
-    .sol-review-form label { display: flex; gap: .4rem; align-items: center; }
+    /* Ficha del sitio (etiquetas, a qué huele, reseñas) */
+    .sol-notes { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem; margin-top: .45rem; }
+    .sol-notes__label { font-size: .62rem; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--ink-muted); margin-right: .15rem; }
+    .sol-notes__text { font-size: .74rem; color: var(--ink-muted); }
+    .sol-chip { display: inline-block; font-size: .66rem; font-weight: 700; letter-spacing: .03em; padding: .14rem .5rem; border-radius: 999px; background: #efe9db; color: #5a4a30; white-space: nowrap; }
+    .sol-chip--note { font-weight: 500; background: #f2eee4; color: #4a463d; }
+    .sol-chip--nuevo { background: #9c5b2e; color: #fff; }
+    .sol-chip--season { background: #f6e3c8; color: #8a4f23; }
+    .sol-chip--rating { background: #fff3d6; color: #8a5a00; }
+    .sol-chip--ok { background: #ddefd9; color: #2f6b2f; }
+    .sol-chip--draft { background: #f6e3c8; color: #8a4f23; font-style: italic; }
+    .sol-chip--empty { background: #eee; color: #888; }
+    .sol-web { flex: 1 1 100%; order: 10; margin-top: .1rem; border: 1px solid #e0dacb; border-radius: 10px; background: #fffdf8; }
+    .sol-web__sum { display: flex; align-items: center; justify-content: space-between; gap: .5rem; padding: .5rem .65rem; cursor: pointer; list-style: none; }
+    .sol-web__sum::-webkit-details-marker { display: none; }
+    .sol-web__chips { display: flex; flex-wrap: wrap; gap: .3rem; }
+    .sol-web__edit { font-size: .66rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--warm-ochre-dark); white-space: nowrap; }
+    .sol-web__edit::after { content: ' \25BE'; }
+    .sol-web[open] .sol-web__edit::after { content: ' \25B4'; }
+    .sol-web__body { border-top: 1px solid #ece6d6; padding: .2rem .75rem .8rem; }
+    .sol-sec { padding-top: .75rem; }
+    .sol-sec + .sol-sec { border-top: 1px dashed #e6dfcd; margin-top: .75rem; }
+    .sol-sec__title { display: flex; align-items: center; justify-content: space-between; margin: 0 0 .45rem; font-size: .66rem; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--volcanic-ink); }
+    .sol-sec__saved { font-size: .68rem; font-weight: 700; letter-spacing: 0; text-transform: none; color: #2f6b2f; }
+    .sol-sec__row { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem 1rem; }
+    .sol-switch { display: inline-flex; align-items: center; gap: .5rem; font-size: .8rem; font-weight: 600; cursor: pointer; }
+    .sol-seg { display: grid; grid-template-columns: repeat(4, auto); gap: 1px; border: 1px solid #d6cdb8; border-radius: 10px; overflow: hidden; background: #e6dfcd; }
+    .sol-seg__btn { border: 0; background: #fff; font: inherit; font-size: .74rem; font-weight: 600; padding: .5rem .8rem; min-height: 40px; cursor: pointer; color: #4a463d; white-space: nowrap; }
+    .sol-seg__btn.is-on { background: #9c5b2e; color: #fff; }
+    @media (max-width: 480px) { .sol-seg { grid-template-columns: repeat(2, 1fr); width: 100%; } }
+    .sol-card__hist { width: 100%; margin-top: .4rem; font: inherit; font-size: .75rem; padding: .35rem .5rem; border: 1px solid #c9c4b8; border-radius: 6px; background: #fff; color: var(--volcanic-ink); resize: vertical; }
+    .sol-card__hist.is-draft { background: #faf6ec; font-style: italic; }
+    .sol-web .sol-card__hist { margin-top: 0; font-size: .82rem; line-height: 1.45; padding: .55rem .65rem; }
+    .sol-count { margin-top: .2rem; text-align: right; font-size: .66rem; color: var(--ink-muted); }
+    .sol-sec__hint { font-size: .7rem; color: #8a4f23; min-height: .9rem; }
+    .sol-rev__sum { font-size: .82rem; font-weight: 700; color: #8a5a00; margin-bottom: .4rem; }
+    .sol-rev__item { padding: .55rem 0; border-top: 1px solid #efe9db; }
+    .sol-rev__top { display: flex; align-items: center; gap: .6rem; }
+    .sol-rev__stars { color: #9c5b2e; letter-spacing: .05em; font-size: .85rem; }
+    .sol-rev__who { flex: 1; font-size: .72rem; color: var(--ink-muted); }
+    .sol-rev__del { border: 1px solid color-mix(in oklch, var(--state-error) 35%, transparent); color: var(--state-error); background: transparent; border-radius: 8px; font: inherit; font-size: .68rem; font-weight: 700; padding: .3rem .6rem; min-height: 32px; cursor: pointer; }
+    .sol-rev__text { margin: .25rem 0 0; font-size: .8rem; line-height: 1.4; }
+    .sol-rev__form { display: grid; gap: .5rem; margin-top: .7rem; padding: .75rem; background: #faf6ec; border-radius: 10px; }
+    .sol-rev__formtitle { font-size: .68rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+    .sol-rev__row { display: grid; grid-template-columns: 1fr auto; gap: .5rem; }
+    .sol-rev__form input:not([type=checkbox]), .sol-rev__form textarea { font: inherit; font-size: .8rem; padding: .5rem .6rem; border: 1px solid #d6cdb8; border-radius: 8px; background: #fff; min-width: 0; width: 100%; }
+    .sol-rev__consent { display: flex; align-items: center; gap: .45rem; font-size: .76rem; font-weight: 600; }
+    .sol-rev__consent input { width: 1.1rem; height: 1.1rem; accent-color: #9c5b2e; }
+    .sol-starpick { display: flex; gap: .15rem; }
+    .sol-starpick__btn { border: 0; background: transparent; font-size: 1.6rem; line-height: 1; padding: .1rem .2rem; min-width: 40px; min-height: 40px; cursor: pointer; color: #d6cdb8; }
+    .sol-starpick__btn.is-on { color: #9c5b2e; }
     .sol-texts-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .6rem 1rem; margin: .9rem 1rem .75rem; padding: .7rem .9rem; border: 1px solid #e0dacb; border-radius: 10px; background: #faf6ec; }
     .sol-texts-bar__info { display: flex; flex-direction: column; gap: .15rem; flex: 1 1 14rem; min-width: 0; }
     .sol-texts-bar__info strong { font-size: .8rem; color: var(--volcanic-ink); }
     .sol-texts-bar__info span { font-size: .72rem; line-height: 1.35; color: var(--ink-muted); }
     .sol-texts-bar__btns { display: flex; gap: .5rem; flex: 0 0 auto; }
-    .sol-card__hist.is-draft { background: #faf6ec; font-style: italic; }
-    .sol-card__hist { width: 100%; margin-top: .4rem; font: inherit; font-size: .75rem; padding: .35rem .5rem; border: 1px solid #c9c4b8; border-radius: 6px; background: #fff; color: var(--volcanic-ink); resize: vertical; }
     .sol-card__actions { display: flex; flex-direction: column; gap: .35rem; flex-shrink: 0; }
     .sol-btn {
       padding: .38rem .7rem; border: 1px solid transparent; border-radius: 20px;
@@ -917,7 +945,7 @@
   <script src="scripts/fragrance-data.js?v=62"></script>
   <script src="scripts/catalogo-data.js?v=53"></script>
   <script src="scripts/stories-data.js?v=2"></script>
-  <script src="scripts/admin.js?v=41"></script>
+  <script src="scripts/admin.js?v=46"></script>
   <!-- PWA install bottom sheet -->
   <div class="pwa-install" id="js-pwa-install" hidden role="dialog" aria-modal="true" aria-label="Instalar aplicación">
     <div class="pwa-install__backdrop" id="js-pwa-backdrop"></div>
