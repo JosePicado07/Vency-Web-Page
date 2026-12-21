@@ -266,10 +266,8 @@
       if (frag.phrase) { fmtPhrase.textContent = frag.phrase; fmtPhrase.hidden = false; }
       else { fmtPhrase.hidden = true; }
     }
-    if (fmtNotes) {
-      if (frag.notes) { fmtNotes.textContent = frag.notes; fmtNotes.hidden = false; }
-      else { fmtNotes.hidden = true; }
-    }
+    /* Las notas ya no van arriba: viven en la pestaña "Notas e historia". */
+    if (fmtNotes) fmtNotes.hidden = true;
     var _P   = window.VENCY_PRICES;
     var tier = frag.cat || 'vency';
     var p30  = _P.b30[tier]  || _P.b30.vency;

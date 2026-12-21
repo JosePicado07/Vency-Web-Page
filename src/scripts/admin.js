@@ -1871,7 +1871,7 @@
     var hist = document.createElement('textarea');
     hist.rows = 2;
     hist.maxLength = 600;
-    hist.placeholder = 'Historia corta del perfume (opcional)';
+    hist.placeholder = 'A qué huele / historia corta (opcional). Se muestra en la pestaña Notas e historia.';
     hist.value = tg.historia || '';
     hist.className = 'sol-card__hist';
 
