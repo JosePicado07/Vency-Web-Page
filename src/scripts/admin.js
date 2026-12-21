@@ -63,6 +63,7 @@
   var invObserver        = null;
   var _archivedBase      = new Set();
   var _deletedBase       = new Set();
+  var _tags              = {};
   var solAllItems        = [];
   var solFilteredList    = [];
   var solPage            = 0;
@@ -1707,6 +1708,7 @@
       notesP.textContent = kvEntry.notes;
       body.appendChild(notesP);
     }
+    body.appendChild(buildTagControls(item));
     card.appendChild(body);
 
     // Actions
@@ -1839,6 +1841,51 @@
       solObserver.disconnect();
       solObserver = null;
     }
+  }
+
+  // Etiquetas que se muestran en el catálogo del sitio: "Nuevo" y temporada.
+  function buildTagControls(item) {
+    var tg = _tags[item.id] || {};
+    var wrap = document.createElement('div');
+    wrap.className = 'sol-card__tags';
+
+    var cb = document.createElement('input');
+    cb.type = 'checkbox';
+    cb.checked = !!tg.nuevo;
+    var lbl = document.createElement('label');
+    lbl.appendChild(cb);
+    lbl.appendChild(document.createTextNode(' Nuevo'));
+
+    var sel = document.createElement('select');
+    [['', 'Sin temporada'], ['verano', 'Verano'], ['invierno', 'Invierno'], ['todo', 'Todo el año']].forEach(function (o) {
+      var op = document.createElement('option');
+      op.value = o[0];
+      op.textContent = o[1];
+      if (o[0] === (tg.temporada || '')) op.selected = true;
+      sel.appendChild(op);
+    });
+
+    function save() {
+      var prev = _tags[item.id];
+      _tags[item.id] = { nuevo: cb.checked, temporada: sel.value };
+      fetch('/api/catalog-tags', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: item.id, nuevo: cb.checked, temporada: sel.value, tok: token })
+      }).then(function (r) { if (!r.ok) throw r; })
+        .catch(function (r) {
+          _tags[item.id] = prev;
+          cb.checked = !!(prev && prev.nuevo);
+          sel.value = (prev && prev.temporada) || '';
+          showToast(adminErrorMsg(r), true);
+        });
+    }
+    cb.addEventListener('change', save);
+    sel.addEventListener('change', save);
+
+    wrap.appendChild(lbl);
+    wrap.appendChild(sel);
+    return wrap;
   }
 
   function renderCatList(query) {
@@ -2383,9 +2430,11 @@
   Promise.all([
     fetch('/api/catalog-request').then(function (r) { return r.json(); }).catch(function () { return []; }),
     fetch('/api/availability').then(function (r) { return r.json(); }).catch(function () { return {}; }),
-    fetch('/api/catalog-archive').then(function (r) { return r.json(); }).catch(function () { return {}; })
+    fetch('/api/catalog-archive').then(function (r) { return r.json(); }).catch(function () { return {}; }),
+    fetch('/api/catalog-tags').then(function (r) { return r.json(); }).catch(function () { return {}; })
   ]).then(function (results) {
     _kvCatalogEntries = Array.isArray(results[0]) ? results[0] : [];
+    _tags = (results[3] && results[3].tags) || {};
 
     // Merge server availability truth into localStorage (fixes cross-device drift)
     var serverUnavail = results[1].unavailable || [];

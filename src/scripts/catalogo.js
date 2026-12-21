@@ -842,6 +842,32 @@
     });
   }
 
+  /* ── Etiquetas del admin (Nuevo / temporada) ─────────── */
+  // Una sola pasada después de pintar: cubre todas las rutas de tarjeta
+  // (originales, íconos, aprobadas por clientes, diseñador/nicho).
+  function applyTags() {
+    var names = { verano: 'Verano', invierno: 'Invierno', todo: 'Todo el año' };
+    document.querySelectorAll('li.cat-entry[id]').forEach(function (li) {
+      var tg = _tags[li.id];
+      var imgWrap = li.querySelector('.cat-entry__img-wrap');
+      var info = li.querySelector('.cat-entry__info');
+      if (!tg || !imgWrap || !info || li.querySelector('.cat-entry__tags, .cat-entry__season')) return;
+      // "Nuevo": franja sobre la foto. Temporada: línea debajo del nombre.
+      if (tg.nuevo) {
+        var wrap = document.createElement('span');
+        wrap.className = 'cat-entry__tags';
+        wrap.innerHTML = '<span class="cat-entry__tag">Nuevo</span>';
+        imgWrap.appendChild(wrap);
+      }
+      if (tg.temporada) {
+        var season = document.createElement('span');
+        season.className = 'cat-entry__season';
+        season.textContent = names[tg.temporada];
+        info.appendChild(season);
+      }
+    });
+  }
+
   /* ── Init ────────────────────────────────────────────── */
   function initCatalog() {
     buildVencySection();
@@ -859,21 +885,26 @@
     catalog = window.VENCY_FULL_CATALOG || [];
     buildSections();
     render();
+    applyTags();
   };
 
   var _archivedBase = new Set();
+  var _tags = {};
   Promise.all([
     fetch('/api/availability').then(function (r) { return r.json(); }).catch(function () { return {}; }),
     fetch('/api/catalog-request').then(function (r) { return r.json(); }).catch(function () { return []; }),
     fetch('/api/catalog-archive').then(function (r) { return r.json(); }).catch(function () { return {}; }),
-    fetch('/api/inventory').then(function (r) { return r.json(); }).catch(function () { return {}; })
+    fetch('/api/inventory').then(function (r) { return r.json(); }).catch(function () { return {}; }),
+    fetch('/api/catalog-tags').then(function (r) { return r.json(); }).catch(function () { return {}; })
   ]).then(function (results) {
     _unavailable  = new Set((results[0].unavailable) || []);
     _kvEntries    = Array.isArray(results[1]) ? results[1] : [];
     _archivedBase = new Set((results[2].archived) || []);
     (results[2].deleted || []).forEach(function (id) { _archivedBase.add(id); });
     _inventory    = (results[3] && results[3].inventory) || {};
+    _tags         = (results[4] && results[4].tags) || {};
     initCatalog();
+    applyTags();
 
     // Hash navigation from quiz or external links — MUST run after
     // initCatalog() so the DOM is already populated with <li id="…">.
