@@ -3062,3 +3062,17 @@ a.coll-block:hover .coll-block__cta {
 @media (pointer: coarse) {
   button, .nav__link, .footer__link, .fmt-tab { min-height: 44px; min-width: 44px; }
 }
+
+/* Objetivos táctiles de 44 px en pantallas táctiles (auditoría): menú, quiz, contacto, buscador */
+@media (pointer: coarse) {
+  .nav__sublink,
+  .hero__quiz-link,
+  .cat-search-input,
+  .cat-filters__search,
+  .footer__contact a,
+  .nav__logo {
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+  }
+}
