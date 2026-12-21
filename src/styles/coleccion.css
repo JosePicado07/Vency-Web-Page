@@ -508,6 +508,3 @@
 @media (prefers-reduced-motion: reduce) {
   .fmt-overlay, .fmt-modal { transition-duration: 0.01ms !important; }
 }
-
-/* TEMPORAL (diagnóstico): /catalogo?noblend quita el multiply para comparar fluidez. Se borra antes del merge. */
-html.no-blend .fmt-modal__img, html.no-blend .cat-entry__img { mix-blend-mode: normal; }

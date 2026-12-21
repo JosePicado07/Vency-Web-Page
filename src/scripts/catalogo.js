@@ -1,4 +1,3 @@
-if (/[?&]noblend/.test(location.search)) document.documentElement.classList.add('no-blend'); /* TEMPORAL: diagnóstico de fluidez */
 ﻿(function () {
   'use strict';
 
