@@ -283,16 +283,27 @@
     fmtConfirm.textContent = 'Elegí un formato';
     _fmtTrigger = document.activeElement;
     fmtOverlay.classList.add('is-open');
+    /* El gesto/botón "atrás" del celular cierra el modal en vez de salir de la página. */
+    if (!_fmtHist) { history.pushState({ vencyFmt: 1 }, ''); _fmtHist = true; }
     if (fmtClose) fmtClose.focus();
   }
 
-  function closeFmtModal() {
+  var _fmtHist = false;
+  /* fromPop === true: cierre disparado por "atrás" (la entrada de historial ya se quitó). */
+  function closeFmtModal(fromPop) {
     if (!fmtOverlay) return;
     if (_upgradeImg) { _upgradeImg.onload = _upgradeImg.onerror = null; _upgradeImg = null; }
     fmtOverlay.classList.remove('is-open');
     fmtFrag = null;
     if (_fmtTrigger) { _fmtTrigger.focus(); _fmtTrigger = null; }
+    if (_fmtHist) {
+      _fmtHist = false;
+      if (fromPop !== true) history.back(); /* cierre con X, fondo, Escape o al añadir: quita la entrada */
+    }
   }
+  window.addEventListener('popstate', function () {
+    if (_fmtHist && fmtOverlay && fmtOverlay.classList.contains('is-open')) closeFmtModal(true);
+  });
 
   var countEl   = document.querySelector('.js-cat-count');
   var emptyEl   = document.querySelector('.cat-empty');
