@@ -783,3 +783,19 @@
   margin: 0 0 0.3rem;
 }
 .fmt-modal__tags[hidden] { display: none; }
+
+/* Pestañas del modal de ficha: Formatos (compra) y Reseñas */
+.fmt-tabs { display: flex; gap: 1.25rem; border-bottom: 1px solid var(--border); margin: 0 0 0.85rem; }
+.fmt-tab {
+  background: none; border: 0; border-bottom: 2px solid transparent; margin-bottom: -1px;
+  padding: 0.5rem 0; cursor: pointer;
+  font-family: 'Manrope', sans-serif; font-size: 0.62rem; font-weight: 700;
+  letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink-muted);
+}
+.fmt-tab.is-on { color: var(--volcanic-ink); border-bottom-color: var(--warm-ochre); }
+.fmt-tab[hidden], .fmt-tabs__panel[hidden] { display: none; }
+.fmt-reviews { list-style: none; margin: 0; padding: 0; }
+.fmt-review { padding: 0.75rem 0; border-bottom: 1px solid var(--border); font-size: 0.8rem; }
+.fmt-review__head { display: flex; justify-content: space-between; font-size: 0.7rem; color: var(--ink-muted); margin-bottom: 0.25rem; }
+.fmt-review__stars { color: var(--warm-ochre); letter-spacing: 1px; }
+.fmt-review__alias { font-size: 0.7rem; color: var(--ink-muted); margin: 0.25rem 0 0; }

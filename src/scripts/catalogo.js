@@ -88,6 +88,40 @@
   var fmtHistory  = fmtModal && fmtModal.querySelector('.js-fmt-history');
   var fmtPhrase   = fmtModal && fmtModal.querySelector('.js-fmt-phrase');
   var fmtNotes    = fmtModal && fmtModal.querySelector('.js-fmt-notes');
+
+  /* Pestañas del modal: Formatos (compra) y Reseñas (solo si hay reseñas). */
+  function setFmtTab(tab) {
+    if (!fmtModal) return;
+    fmtModal.querySelectorAll('.js-fmt-tab').forEach(function (b) {
+      var on = b.getAttribute('data-tab') === tab;
+      b.classList.toggle('is-on', on);
+      b.setAttribute('aria-selected', on ? 'true' : 'false');
+    });
+    fmtModal.querySelectorAll('.js-fmt-panel').forEach(function (p) {
+      p.hidden = p.getAttribute('data-panel') !== tab;
+    });
+  }
+  if (fmtModal) fmtModal.addEventListener('click', function (e) {
+    var t = e.target.closest && e.target.closest('.js-fmt-tab');
+    if (t && !t.hidden) setFmtTab(t.getAttribute('data-tab'));
+  });
+
+  /* Reseñas en el modal. Los datos aún no existen: _reviews queda vacío y
+     la pestaña no aparece. ponytail: falta la capa de datos (guardar, aprobar en admin). */
+  var _reviews = {};
+  function renderFmtReviews(list) {
+    var btn = fmtModal && fmtModal.querySelector('.js-fmt-tab[data-tab="resenas"]');
+    var ul  = fmtModal && fmtModal.querySelector('.js-fmt-reviews');
+    if (!btn || !ul) return;
+    btn.hidden = !list.length;
+    btn.textContent = 'Reseñas' + (list.length ? ' (' + list.length + ')' : '');
+    ul.innerHTML = list.map(function (r) {
+      var n = Math.max(0, Math.min(5, Number(r.estrellas) || 0));
+      return '<li class="fmt-review"><div class="fmt-review__head"><span class="fmt-review__stars">' +
+        '\u2605'.repeat(n) + '\u2606'.repeat(5 - n) + '</span><span>' + escHtml(r.fecha || '') + '</span></div>' +
+        '<p>' + escHtml(r.texto || '') + '</p><p class="fmt-review__alias">\u2014 ' + escHtml(r.alias || 'Cliente') + '</p></li>';
+    }).join('');
+  }
   var fmtOptions  = fmtModal && fmtModal.querySelector('.js-fmt-options');
   var fmtConfirm  = fmtModal && fmtModal.querySelector('.js-fmt-confirm');
   var fmtFrag    = null;
@@ -193,6 +227,8 @@
     }
     tagLine.textContent = tagParts.join(' · ');
     tagLine.hidden = !tagParts.length;
+    renderFmtReviews(_reviews[frag.id] || []);
+    setFmtTab('formatos');
     if (fmtHistory) {
       if (frag.href) {
         fmtHistory.href = frag.href;
