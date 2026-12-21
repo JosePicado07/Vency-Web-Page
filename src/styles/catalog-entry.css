@@ -806,3 +806,6 @@
 .fmt-story__notes, .fmt-story__text { font-family: 'Bitter', serif; font-size: 1rem; line-height: 1.35; color: var(--volcanic-ink); margin: 0 0 1.1rem; }
 .fmt-story__notes { font-weight: 700; } /* igual que .fmt-option__label */
 .fmt-story__text { font-weight: 400; }
+
+/* Gestos del modal: el scroll interno no se encadena a la página (evita tirar-para-refrescar al arrastrar hacia abajo) */
+.fmt-modal { overscroll-behavior: contain; }
