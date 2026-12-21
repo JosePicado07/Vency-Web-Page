@@ -19,7 +19,7 @@
   <link rel="stylesheet" href="styles/fonts.css">
   <link rel="stylesheet" href="styles/styles.css?v=75">
   <link rel="stylesheet" href="styles/catalogo.css?v=61">
-  <link rel="stylesheet" href="styles/catalog-entry.css?v=51">
+  <link rel="stylesheet" href="styles/catalog-entry.css?v=52">
   <link rel="stylesheet" href="styles/format-rail.css?v=51">
   <link rel="stylesheet" href="styles/decants.css?v=52">
   <link rel="stylesheet" href="styles/coleccion.css?v=61">
@@ -277,6 +277,11 @@
           <p class="fmt-modal__notes js-fmt-notes" hidden></p>
         </div>
       </div>
+      <div class="fmt-tabs js-fmt-tabs" role="tablist">
+        <button class="fmt-tab is-on js-fmt-tab" type="button" role="tab" data-tab="formatos" aria-selected="true">Formatos</button>
+        <button class="fmt-tab js-fmt-tab" type="button" role="tab" data-tab="resenas" aria-selected="false" hidden>Reseñas</button>
+      </div>
+      <div class="fmt-tabs__panel js-fmt-panel" data-panel="formatos">
       <div class="fmt-modal__options js-fmt-options">
         <label class="fmt-option">
           <input type="radio" name="fmt-choice" value="decant">
@@ -307,6 +312,10 @@
         </label>
       </div>
       <button class="fmt-modal__confirm js-fmt-confirm" type="button" disabled>Añadir al carrito</button>
+      </div>
+      <div class="fmt-tabs__panel js-fmt-panel" data-panel="resenas" hidden>
+        <ul class="fmt-reviews js-fmt-reviews"></ul>
+      </div>
     </div>
   </div>
 
@@ -371,7 +380,7 @@
   <script defer src="scripts/nav.js?v=58"></script>
   <script defer src="scripts/scroll.js?v=51"></script>
   <script defer src="scripts/catalogo-data.js?v=53"></script>
-  <script defer src="scripts/catalogo.js?v=93"></script>
+  <script defer src="scripts/catalogo.js?v=94"></script>
   <script defer src="scripts/decants.js?v=62"></script>
   <!-- -- SHARED OVERLAYS ---------------------------------------- -->
 

@@ -63,6 +63,8 @@
   var invObserver        = null;
   var _archivedBase      = new Set();
   var _deletedBase       = new Set();
+  var _tags              = {};
+  var _reviews           = {};
   var solAllItems        = [];
   var solFilteredList    = [];
   var solPage            = 0;
@@ -1707,6 +1709,8 @@
       notesP.textContent = kvEntry.notes;
       body.appendChild(notesP);
     }
+    body.appendChild(buildTagControls(item));
+    body.appendChild(buildReviewControls(item));
     card.appendChild(body);
 
     // Actions
@@ -1839,6 +1843,119 @@
       solObserver.disconnect();
       solObserver = null;
     }
+  }
+
+  // Etiquetas que se muestran en el catálogo del sitio: "Nuevo" y temporada.
+  function buildTagControls(item) {
+    var tg = _tags[item.id] || {};
+    var wrap = document.createElement('div');
+    wrap.className = 'sol-card__tags';
+
+    var cb = document.createElement('input');
+    cb.type = 'checkbox';
+    cb.checked = !!tg.nuevo;
+    var lbl = document.createElement('label');
+    lbl.appendChild(cb);
+    lbl.appendChild(document.createTextNode(' Nuevo'));
+
+    var sel = document.createElement('select');
+    [['', 'Sin temporada'], ['verano', 'Verano'], ['invierno', 'Invierno'], ['todo', 'Todo el año']].forEach(function (o) {
+      var op = document.createElement('option');
+      op.value = o[0];
+      op.textContent = o[1];
+      if (o[0] === (tg.temporada || '')) op.selected = true;
+      sel.appendChild(op);
+    });
+
+    function save() {
+      var prev = _tags[item.id];
+      _tags[item.id] = { nuevo: cb.checked, temporada: sel.value };
+      fetch('/api/catalog-tags', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: item.id, nuevo: cb.checked, temporada: sel.value, tok: token })
+      }).then(function (r) { if (!r.ok) throw r; })
+        .catch(function (r) {
+          _tags[item.id] = prev;
+          cb.checked = !!(prev && prev.nuevo);
+          sel.value = (prev && prev.temporada) || '';
+          showToast(adminErrorMsg(r), true);
+        });
+    }
+    cb.addEventListener('change', save);
+    sel.addEventListener('change', save);
+
+    wrap.appendChild(lbl);
+    wrap.appendChild(sel);
+    return wrap;
+  }
+
+  // Reseñas de clientes: el admin carga solo las que el cliente autorizó publicar.
+  function postReview(payload, onOk) {
+    payload.tok = token;
+    fetch('/api/catalog-reviews', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    }).then(function (r) { if (!r.ok) throw r; return reloadReviews(); })
+      .then(function () { if (onOk) onOk(); })
+      .catch(function (r) { showToast(adminErrorMsg(r), true); });
+  }
+
+  function reloadReviews() {
+    return fetch('/api/catalog-reviews', { cache: 'no-store' })
+      .then(function (r) { return r.json(); })
+      .then(function (d) { _reviews = d.reviews || {}; renderCatList(searchInput ? searchInput.value : ''); });
+  }
+
+  function buildReviewControls(item) {
+    var list = _reviews[item.id] || [];
+    var wrap = document.createElement('details');
+    wrap.className = 'sol-card__reviews';
+    var sum = document.createElement('summary');
+    sum.textContent = 'Reseñas (' + list.length + ')';
+    wrap.appendChild(sum);
+
+    list.forEach(function (r) {
+      var row = document.createElement('div');
+      row.className = 'sol-review';
+      var txt = document.createElement('span');
+      txt.textContent = '\u2605'.repeat(r.estrellas) + ' ' + r.alias + ' · ' + r.fecha + ' — ' + r.texto;
+      var del = document.createElement('button');
+      del.type = 'button';
+      del.className = 'sol-btn sol-btn--delete';
+      del.textContent = 'Borrar';
+      del.addEventListener('click', function () {
+        postReview({ action: 'delete', id: item.id, rid: r.rid });
+      });
+      row.appendChild(txt);
+      row.appendChild(del);
+      wrap.appendChild(row);
+    });
+
+    var form = document.createElement('form');
+    form.className = 'sol-review-form';
+    form.innerHTML =
+      '<select name="estrellas" aria-label="Estrellas">' +
+        '<option value="5">5 estrellas</option><option value="4">4 estrellas</option><option value="3">3 estrellas</option>' +
+        '<option value="2">2 estrellas</option><option value="1">1 estrella</option></select>' +
+      '<input name="alias" maxlength="40" placeholder="Alias del cliente" required>' +
+      '<input name="fecha" type="date" required>' +
+      '<textarea name="texto" maxlength="500" rows="2" placeholder="Texto de la reseña" required></textarea>' +
+      '<label><input name="consentimiento" type="checkbox"> El cliente autorizó publicar esta reseña</label>' +
+      '<button class="sol-btn sol-btn--edit" type="submit">Agregar reseña</button>';
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var f = form.elements;
+      if (!f.consentimiento.checked) { showToast('Falta el consentimiento del cliente', true); return; }
+      postReview({
+        action: 'add', id: item.id, consentimiento: true,
+        estrellas: Number(f.estrellas.value), alias: f.alias.value,
+        fecha: f.fecha.value, texto: f.texto.value
+      }, function () { showToast('Reseña agregada'); });
+    });
+    wrap.appendChild(form);
+    return wrap;
   }
 
   function renderCatList(query) {
@@ -2383,9 +2500,13 @@
   Promise.all([
     fetch('/api/catalog-request').then(function (r) { return r.json(); }).catch(function () { return []; }),
     fetch('/api/availability').then(function (r) { return r.json(); }).catch(function () { return {}; }),
-    fetch('/api/catalog-archive').then(function (r) { return r.json(); }).catch(function () { return {}; })
+    fetch('/api/catalog-archive').then(function (r) { return r.json(); }).catch(function () { return {}; }),
+    fetch('/api/catalog-tags').then(function (r) { return r.json(); }).catch(function () { return {}; }),
+    fetch('/api/catalog-reviews').then(function (r) { return r.json(); }).catch(function () { return {}; })
   ]).then(function (results) {
     _kvCatalogEntries = Array.isArray(results[0]) ? results[0] : [];
+    _tags = (results[3] && results[3].tags) || {};
+    _reviews = (results[4] && results[4].reviews) || {};
 
     // Merge server availability truth into localStorage (fixes cross-device drift)
     var serverUnavail = results[1].unavailable || [];

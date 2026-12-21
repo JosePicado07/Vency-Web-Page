@@ -88,6 +88,39 @@
   var fmtHistory  = fmtModal && fmtModal.querySelector('.js-fmt-history');
   var fmtPhrase   = fmtModal && fmtModal.querySelector('.js-fmt-phrase');
   var fmtNotes    = fmtModal && fmtModal.querySelector('.js-fmt-notes');
+
+  /* Pestañas del modal: Formatos (compra) y Reseñas (solo si hay reseñas). */
+  function setFmtTab(tab) {
+    if (!fmtModal) return;
+    fmtModal.querySelectorAll('.js-fmt-tab').forEach(function (b) {
+      var on = b.getAttribute('data-tab') === tab;
+      b.classList.toggle('is-on', on);
+      b.setAttribute('aria-selected', on ? 'true' : 'false');
+    });
+    fmtModal.querySelectorAll('.js-fmt-panel').forEach(function (p) {
+      p.hidden = p.getAttribute('data-panel') !== tab;
+    });
+  }
+  if (fmtModal) fmtModal.addEventListener('click', function (e) {
+    var t = e.target.closest && e.target.closest('.js-fmt-tab');
+    if (t && !t.hidden) setFmtTab(t.getAttribute('data-tab'));
+  });
+
+  /* Reseñas en el modal: vienen de /api/catalog-reviews (solo aprobadas por el admin). */
+  var _reviews = {};
+  function renderFmtReviews(list) {
+    var btn = fmtModal && fmtModal.querySelector('.js-fmt-tab[data-tab="resenas"]');
+    var ul  = fmtModal && fmtModal.querySelector('.js-fmt-reviews');
+    if (!btn || !ul) return;
+    btn.hidden = !list.length;
+    btn.textContent = 'Reseñas' + (list.length ? ' (' + list.length + ')' : '');
+    ul.innerHTML = list.map(function (r) {
+      var n = Math.max(0, Math.min(5, Number(r.estrellas) || 0));
+      return '<li class="fmt-review"><div class="fmt-review__head"><span class="fmt-review__stars">' +
+        '\u2605'.repeat(n) + '\u2606'.repeat(5 - n) + '</span><span>' + escHtml(r.fecha || '') + '</span></div>' +
+        '<p>' + escHtml(r.texto || '') + '</p><p class="fmt-review__alias">\u2014 ' + escHtml(r.alias || 'Cliente') + '</p></li>';
+    }).join('');
+  }
   var fmtOptions  = fmtModal && fmtModal.querySelector('.js-fmt-options');
   var fmtConfirm  = fmtModal && fmtModal.querySelector('.js-fmt-confirm');
   var fmtFrag    = null;
@@ -180,6 +213,21 @@
     }
     fmtImg.alt = frag.name || '';
     fmtName.textContent = frag.name || '';
+    /* Etiquetas del admin (Nuevo / temporada), en una línea sobre el nombre. */
+    var tg = _tags[frag.id] || {};
+    var tagParts = [];
+    if (tg.nuevo) tagParts.push('Nuevo');
+    if (tg.temporada) tagParts.push({ verano: 'Verano', invierno: 'Invierno', todo: 'Todo el año' }[tg.temporada]);
+    var tagLine = fmtName.parentNode.querySelector('.fmt-modal__tags');
+    if (!tagLine) {
+      tagLine = document.createElement('p');
+      tagLine.className = 'fmt-modal__tags';
+      fmtName.parentNode.insertBefore(tagLine, fmtName);
+    }
+    tagLine.textContent = tagParts.join(' · ');
+    tagLine.hidden = !tagParts.length;
+    renderFmtReviews(_reviews[frag.id] || []);
+    setFmtTab('formatos');
     if (fmtHistory) {
       if (frag.href) {
         fmtHistory.href = frag.href;
@@ -252,8 +300,8 @@
     var src400 = /-400\.webp$/.test(src)
       ? src
       : src.replace(/^(.*\/)([^/]+)\.(?:png|jpe?g|avif)$/i, '$1_webp/$2-400.webp');
-    var src200 = src400.replace(/-400\.webp$/, '-200.webp');
-    return 'srcset="' + src200 + ' 200w, ' + src400 + ' 400w" sizes="(min-width: 640px) 25vw, 50vw"';
+    // Solo 400w: las variantes -200.webp no existen en el repo (daban 404 en móvil).
+    return 'srcset="' + src400 + ' 400w" sizes="(min-width: 640px) 25vw, 50vw"';
   }
 
   function debounce(fn, ms) {
@@ -842,6 +890,32 @@
     });
   }
 
+  /* ── Etiquetas del admin (Nuevo / temporada) ─────────── */
+  // Una sola pasada después de pintar: cubre todas las rutas de tarjeta
+  // (originales, íconos, aprobadas por clientes, diseñador/nicho).
+  function applyTags() {
+    var names = { verano: 'Verano', invierno: 'Invierno', todo: 'Todo el año' };
+    document.querySelectorAll('li.cat-entry[id]').forEach(function (li) {
+      var tg = _tags[li.id];
+      var imgWrap = li.querySelector('.cat-entry__img-wrap');
+      var info = li.querySelector('.cat-entry__info');
+      if (!tg || !imgWrap || !info || li.querySelector('.cat-entry__tags, .cat-entry__season')) return;
+      // "Nuevo": franja sobre la foto. Temporada: línea debajo del nombre.
+      if (tg.nuevo) {
+        var wrap = document.createElement('span');
+        wrap.className = 'cat-entry__tags';
+        wrap.innerHTML = '<span class="cat-entry__tag">Nuevo</span>';
+        imgWrap.appendChild(wrap);
+      }
+      if (tg.temporada) {
+        var season = document.createElement('span');
+        season.className = 'cat-entry__season';
+        season.textContent = names[tg.temporada];
+        info.appendChild(season);
+      }
+    });
+  }
+
   /* ── Init ────────────────────────────────────────────── */
   function initCatalog() {
     buildVencySection();
@@ -859,21 +933,28 @@
     catalog = window.VENCY_FULL_CATALOG || [];
     buildSections();
     render();
+    applyTags();
   };
 
   var _archivedBase = new Set();
+  var _tags = {};
   Promise.all([
     fetch('/api/availability').then(function (r) { return r.json(); }).catch(function () { return {}; }),
     fetch('/api/catalog-request').then(function (r) { return r.json(); }).catch(function () { return []; }),
     fetch('/api/catalog-archive').then(function (r) { return r.json(); }).catch(function () { return {}; }),
-    fetch('/api/inventory').then(function (r) { return r.json(); }).catch(function () { return {}; })
+    fetch('/api/inventory').then(function (r) { return r.json(); }).catch(function () { return {}; }),
+    fetch('/api/catalog-tags').then(function (r) { return r.json(); }).catch(function () { return {}; }),
+    fetch('/api/catalog-reviews').then(function (r) { return r.json(); }).catch(function () { return {}; })
   ]).then(function (results) {
     _unavailable  = new Set((results[0].unavailable) || []);
     _kvEntries    = Array.isArray(results[1]) ? results[1] : [];
     _archivedBase = new Set((results[2].archived) || []);
     (results[2].deleted || []).forEach(function (id) { _archivedBase.add(id); });
     _inventory    = (results[3] && results[3].inventory) || {};
+    _tags         = (results[4] && results[4].tags) || {};
+    _reviews      = (results[5] && results[5].reviews) || {};
     initCatalog();
+    applyTags();
 
     // Hash navigation from quiz or external links — MUST run after
     // initCatalog() so the DOM is already populated with <li id="…">.
