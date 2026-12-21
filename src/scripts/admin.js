@@ -1901,19 +1901,8 @@
     }
     body.appendChild(meta);
 
-    if (item.notes) {
-      var notesP = document.createElement('p');
-      notesP.className = 'sol-card__notes';
-      notesP.textContent = item.notes;
-      body.appendChild(notesP);
-    } else if (isKV && kvEntry && kvEntry.notes) {
-      var notesP = document.createElement('p');
-      notesP.className = 'sol-card__notes';
-      notesP.textContent = kvEntry.notes;
-      body.appendChild(notesP);
-    }
-    body.appendChild(buildTagControls(item));
-    body.appendChild(buildReviewControls(item));
+    var chips = buildNoteChips(item.notes || (isKV && kvEntry && kvEntry.notes) || '');
+    if (chips) body.appendChild(chips);
     card.appendChild(body);
 
     // Actions
@@ -2016,6 +2005,7 @@
     actions.appendChild(delBtn);
 
     card.appendChild(actions);
+    card.appendChild(buildWebInfo(item)); /* ocupa todo el ancho, debajo de la fila de la tarjeta */
     return card;
   }
 
@@ -2049,64 +2039,34 @@
   }
 
   // Etiquetas que se muestran en el catálogo del sitio: "Nuevo" y temporada.
-  function buildTagControls(item) {
-    var tg = _tags[item.id] || {};
-    var wrap = document.createElement('div');
-    wrap.className = 'sol-card__tags';
+  // ── Ficha del sitio por perfume: etiquetas, "a qué huele" y reseñas ─────────────
+  var SEASONS = [['', 'Sin temporada'], ['verano', 'Verano'], ['invierno', 'Invierno'], ['todo', 'Todo el año']];
 
-    var cb = document.createElement('input');
-    cb.type = 'checkbox';
-    cb.checked = !!tg.nuevo;
-    var lbl = document.createElement('label');
-    lbl.appendChild(cb);
-    lbl.appendChild(document.createTextNode(' Nuevo'));
+  function el(tag, cls, text) {
+    var n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text != null) n.textContent = text;
+    return n;
+  }
+  function avgOf(list) { return list.length ? list.reduce(function (s, r) { return s + r.estrellas; }, 0) / list.length : 0; }
+  function fmtAvg(n) { return n.toFixed(1).replace('.', ','); }
+  function stars(n) { return '\u2605'.repeat(n) + '\u2606'.repeat(5 - n); }
+  function todayISO() { var d = new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
 
-    var sel = document.createElement('select');
-    [['', 'Sin temporada'], ['verano', 'Verano'], ['invierno', 'Invierno'], ['todo', 'Todo el año']].forEach(function (o) {
-      var op = document.createElement('option');
-      op.value = o[0];
-      op.textContent = o[1];
-      if (o[0] === (tg.temporada || '')) op.selected = true;
-      sel.appendChild(op);
-    });
-
-    // Historia corta del perfume (pestaña "Notas e historia" del modal).
-    var hist = document.createElement('textarea');
-    hist.rows = 2;
-    hist.maxLength = 600;
-    hist.placeholder = 'A qué huele / historia corta (opcional). Se muestra en la pestaña Notas e historia.';
-    hist.value = storyOf(item);
-    hist.className = 'sol-card__hist' + (!tg.historia && hist.value ? ' is-draft' : '');
-    hist.addEventListener('input', function () { hist.classList.remove('is-draft'); });
-
-    function save() {
-      var prev = _tags[item.id];
-      var next = { nuevo: cb.checked, temporada: sel.value, historia: hist.value.trim() };
-      _tags[item.id] = next;
-      fetch('/api/catalog-tags', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id: item.id, nuevo: next.nuevo, temporada: next.temporada, historia: next.historia, tok: token })
-      }).then(function (r) { if (!r.ok) throw r; })
-        .catch(function (r) {
-          _tags[item.id] = prev;
-          cb.checked = !!(prev && prev.nuevo);
-          sel.value = (prev && prev.temporada) || '';
-          hist.value = (prev && prev.historia) || '';
-          showToast(adminErrorMsg(r), true);
-        });
+  // Notas del perfume como etiquetas (si vienen como lista); si es una frase, como texto.
+  function buildNoteChips(notes) {
+    var parts = String(notes || '').split(/\s*[,\u00B7]\s*/).filter(Boolean);
+    if (!parts.length) return null;
+    var box = el('div', 'sol-notes');
+    box.appendChild(el('span', 'sol-notes__label', 'Notas'));
+    if (parts.length > 1 && parts.every(function (p) { return p.length <= 30; })) {
+      parts.forEach(function (p) { p = p.replace(/-/g, ' '); box.appendChild(el('span', 'sol-chip sol-chip--note', p.charAt(0).toUpperCase() + p.slice(1))); });
+    } else {
+      box.appendChild(el('span', 'sol-notes__text', parts.join(', ')));
     }
-    cb.addEventListener('change', save);
-    sel.addEventListener('change', save);
-    hist.addEventListener('change', save);
-
-    wrap.appendChild(lbl);
-    wrap.appendChild(sel);
-    wrap.appendChild(hist);
-    return wrap;
+    return box;
   }
 
-  // Reseñas de clientes: el admin carga solo las que el cliente autorizó publicar.
   function postReview(payload, onOk) {
     payload.tok = token;
     fetch('/api/catalog-reviews', {
@@ -2118,60 +2078,174 @@
       .catch(function (r) { showToast(adminErrorMsg(r), true); });
   }
 
+  // Solo recarga los datos: cada ficha se redibuja sola (no se pierde la posición en la lista).
   function reloadReviews() {
     return fetch('/api/catalog-reviews', { cache: 'no-store' })
       .then(function (r) { return r.json(); })
-      .then(function (d) { _reviews = d.reviews || {}; renderCatList(searchInput ? searchInput.value : ''); });
+      .then(function (d) { _reviews = d.reviews || {}; });
   }
 
-  function buildReviewControls(item) {
-    var list = _reviews[item.id] || [];
-    var wrap = document.createElement('details');
-    wrap.className = 'sol-card__reviews';
-    var sum = document.createElement('summary');
-    sum.textContent = 'Reseñas (' + list.length + ')';
-    wrap.appendChild(sum);
-
-    list.forEach(function (r) {
-      var row = document.createElement('div');
-      row.className = 'sol-review';
-      var txt = document.createElement('span');
-      txt.textContent = '\u2605'.repeat(r.estrellas) + ' ' + r.alias + ' · ' + r.fecha + ' — ' + r.texto;
-      var del = document.createElement('button');
-      del.type = 'button';
-      del.className = 'sol-btn sol-btn--delete';
-      del.textContent = 'Borrar';
-      del.addEventListener('click', function () {
-        postReview({ action: 'delete', id: item.id, rid: r.rid });
+  // Reseñas de clientes: el admin carga solo las que el cliente autorizó publicar.
+  function buildReviewsSection(item, onChange) {
+    var box = el('div', 'sol-rev');
+    function render() {
+      var list = _reviews[item.id] || [];
+      box.innerHTML = '';
+      box.appendChild(el('div', 'sol-rev__sum', list.length ? '\u2605 ' + fmtAvg(avgOf(list)) + ' \u00B7 ' + list.length + (list.length === 1 ? ' rese\u00F1a' : ' rese\u00F1as') : 'A\u00FAn sin rese\u00F1as'));
+      list.forEach(function (r) {
+        var row = el('div', 'sol-rev__item');
+        var top = el('div', 'sol-rev__top');
+        top.appendChild(el('span', 'sol-rev__stars', stars(r.estrellas)));
+        top.appendChild(el('span', 'sol-rev__who', r.alias + ' \u00B7 ' + r.fecha));
+        var del = el('button', 'sol-rev__del', 'Borrar');
+        del.type = 'button';
+        del.addEventListener('click', function () {
+          if (!window.confirm('\u00BFBorrar esta rese\u00F1a de ' + r.alias + '? No se puede deshacer.')) return;
+          postReview({ action: 'delete', id: item.id, rid: r.rid }, function () { render(); onChange(); });
+        });
+        top.appendChild(del);
+        row.appendChild(top);
+        row.appendChild(el('p', 'sol-rev__text', r.texto));
+        box.appendChild(row);
       });
-      row.appendChild(txt);
-      row.appendChild(del);
-      wrap.appendChild(row);
-    });
 
-    var form = document.createElement('form');
-    form.className = 'sol-review-form';
-    form.innerHTML =
-      '<select name="estrellas" aria-label="Estrellas">' +
-        '<option value="5">5 estrellas</option><option value="4">4 estrellas</option><option value="3">3 estrellas</option>' +
-        '<option value="2">2 estrellas</option><option value="1">1 estrella</option></select>' +
-      '<input name="alias" maxlength="40" placeholder="Alias del cliente" required>' +
-      '<input name="fecha" type="date" required>' +
-      '<textarea name="texto" maxlength="500" rows="2" placeholder="Texto de la reseña" required></textarea>' +
-      '<label><input name="consentimiento" type="checkbox"> El cliente autorizó publicar esta reseña</label>' +
-      '<button class="sol-btn sol-btn--edit" type="submit">Agregar reseña</button>';
-    form.addEventListener('submit', function (e) {
-      e.preventDefault();
-      var f = form.elements;
-      if (!f.consentimiento.checked) { showToast('Falta el consentimiento del cliente', true); return; }
-      postReview({
-        action: 'add', id: item.id, consentimiento: true,
-        estrellas: Number(f.estrellas.value), alias: f.alias.value,
-        fecha: f.fecha.value, texto: f.texto.value
-      }, function () { showToast('Reseña agregada'); });
+      var form = el('form', 'sol-rev__form');
+      form.appendChild(el('div', 'sol-rev__formtitle', 'Agregar rese\u00F1a'));
+      var starsRow = el('div', 'sol-starpick');
+      starsRow.setAttribute('role', 'radiogroup');
+      starsRow.setAttribute('aria-label', 'Estrellas');
+      var val = 5, starBtns = [];
+      function paint() { starBtns.forEach(function (b, i) { b.classList.toggle('is-on', i < val); b.setAttribute('aria-checked', String(i + 1 === val)); }); }
+      for (var i = 1; i <= 5; i++) {
+        (function (n) {
+          var b = el('button', 'sol-starpick__btn', '\u2605');
+          b.type = 'button'; b.setAttribute('role', 'radio'); b.setAttribute('aria-label', n + (n === 1 ? ' estrella' : ' estrellas'));
+          b.addEventListener('click', function () { val = n; paint(); });
+          starBtns.push(b); starsRow.appendChild(b);
+        })(i);
+      }
+      paint();
+      form.appendChild(starsRow);
+      var line = el('div', 'sol-rev__row');
+      var alias = el('input'); alias.name = 'alias'; alias.maxLength = 40; alias.placeholder = 'Alias (ej. Mar\u00EDa G.)'; alias.required = true;
+      var fecha = el('input'); fecha.name = 'fecha'; fecha.type = 'date'; fecha.required = true; fecha.value = todayISO();
+      line.appendChild(alias); line.appendChild(fecha);
+      form.appendChild(line);
+      var texto = el('textarea'); texto.name = 'texto'; texto.maxLength = 500; texto.rows = 3; texto.placeholder = 'Lo que dijo el cliente'; texto.required = true;
+      form.appendChild(texto);
+      var cnt = el('div', 'sol-count', '0/500');
+      texto.addEventListener('input', function () { cnt.textContent = texto.value.length + '/500'; });
+      form.appendChild(cnt);
+      var consent = el('label', 'sol-rev__consent');
+      var cb = el('input'); cb.type = 'checkbox'; cb.name = 'consentimiento';
+      consent.appendChild(cb);
+      consent.appendChild(document.createTextNode(' El cliente autoriz\u00F3 publicar esta rese\u00F1a'));
+      form.appendChild(consent);
+      var submit = el('button', 'sol-btn sol-btn--edit', 'Agregar rese\u00F1a'); submit.type = 'submit';
+      form.appendChild(submit);
+      form.addEventListener('submit', function (e) {
+        e.preventDefault();
+        if (!cb.checked) { showToast('Falta el consentimiento del cliente', true); return; }
+        postReview({ action: 'add', id: item.id, consentimiento: true, estrellas: val, alias: alias.value, fecha: fecha.value, texto: texto.value },
+          function () { showToast('Rese\u00F1a agregada'); render(); onChange(); });
+      });
+      box.appendChild(form);
+    }
+    render();
+    return box;
+  }
+
+  // Panel desplegable: la fila de estado se ve siempre; las secciones se abren para editar.
+  function buildWebInfo(item) {
+    var tg = _tags[item.id] || {};
+    var state = { nuevo: !!tg.nuevo, temporada: tg.temporada || '', historia: tg.historia || '' };
+    var det = el('details', 'sol-web');
+    var sum = el('summary', 'sol-web__sum');
+    det.appendChild(sum);
+
+    function chip(text, kind) { return el('span', 'sol-chip sol-chip--' + kind, text); }
+    function refresh() {
+      sum.innerHTML = '';
+      var chips = el('span', 'sol-web__chips');
+      if (state.nuevo) chips.appendChild(chip('Nuevo', 'nuevo'));
+      if (state.temporada) chips.appendChild(chip(SEASONS.filter(function (s) { return s[0] === state.temporada; })[0][1], 'season'));
+      var rv = _reviews[item.id] || [];
+      if (rv.length) chips.appendChild(chip('\u2605 ' + fmtAvg(avgOf(rv)) + ' (' + rv.length + ')', 'rating'));
+      if (state.historia) chips.appendChild(chip('Texto listo', 'ok'));
+      else if ((window.VENCY_STORIES || {})[item.id]) chips.appendChild(chip('Texto borrador', 'draft'));
+      else chips.appendChild(chip('Sin texto', 'empty'));
+      sum.appendChild(chips);
+      sum.appendChild(el('span', 'sol-web__edit', 'Editar ficha'));
+    }
+
+    var body = el('div', 'sol-web__body');
+
+    // 1) Etiquetas
+    var sec1 = el('section', 'sol-sec');
+    sec1.appendChild(el('h4', 'sol-sec__title', 'Etiquetas'));
+    var row1 = el('div', 'sol-sec__row');
+    var swWrap = el('label', 'sol-switch');
+    var cb = el('input', 'sol-show-archived-toggle'); cb.type = 'checkbox'; cb.setAttribute('role', 'switch'); cb.checked = state.nuevo;
+    swWrap.appendChild(cb); swWrap.appendChild(el('span', null, 'Nuevo'));
+    row1.appendChild(swWrap);
+    var seg = el('div', 'sol-seg'); seg.setAttribute('role', 'radiogroup'); seg.setAttribute('aria-label', 'Temporada');
+    var segBtns = SEASONS.map(function (s) {
+      var b = el('button', 'sol-seg__btn', s[1]); b.type = 'button'; b.setAttribute('role', 'radio'); b.dataset.val = s[0];
+      b.addEventListener('click', function () { state.temporada = s[0]; paintSeg(); save(); });
+      seg.appendChild(b); return b;
     });
-    wrap.appendChild(form);
-    return wrap;
+    function paintSeg() { segBtns.forEach(function (b) { var on = b.dataset.val === state.temporada; b.classList.toggle('is-on', on); b.setAttribute('aria-checked', String(on)); }); }
+    paintSeg();
+    row1.appendChild(seg);
+    sec1.appendChild(row1);
+    body.appendChild(sec1);
+
+    // 2) A qué huele
+    var sec2 = el('section', 'sol-sec');
+    var t2 = el('h4', 'sol-sec__title', 'A qu\u00E9 huele');
+    var saved = el('span', 'sol-sec__saved'); saved.setAttribute('role', 'status');
+    t2.appendChild(saved);
+    sec2.appendChild(t2);
+    var hist = el('textarea', 'sol-card__hist');
+    hist.rows = 4; hist.maxLength = 600;
+    hist.placeholder = 'Dos o cuatro frases sobre c\u00F3mo huele. Se muestra en la pesta\u00F1a "Notas e historia" del sitio.';
+    hist.value = storyOf(item);
+    if (!state.historia && hist.value) hist.classList.add('is-draft');
+    var cnt2 = el('div', 'sol-count', hist.value.length + '/600');
+    var hint = el('div', 'sol-sec__hint');
+    function paintHint() { hint.textContent = (!state.historia && hist.value && hist.classList.contains('is-draft')) ? 'Es un borrador. Si lo editas, se guarda como texto final.' : ''; }
+    paintHint();
+    hist.addEventListener('input', function () { hist.classList.remove('is-draft'); cnt2.textContent = hist.value.length + '/600'; paintHint(); });
+    sec2.appendChild(hist); sec2.appendChild(cnt2); sec2.appendChild(hint);
+    body.appendChild(sec2);
+
+    // 3) Rese\u00F1as
+    var sec3 = el('section', 'sol-sec');
+    sec3.appendChild(el('h4', 'sol-sec__title', 'Rese\u00F1as'));
+    sec3.appendChild(buildReviewsSection(item, refresh));
+    body.appendChild(sec3);
+    det.appendChild(body);
+
+    function save() {
+      var prev = _tags[item.id];
+      state.nuevo = cb.checked; state.historia = hist.value.trim();
+      _tags[item.id] = { nuevo: state.nuevo, temporada: state.temporada, historia: state.historia };
+      refresh();
+      fetch('/api/catalog-tags', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: item.id, nuevo: state.nuevo, temporada: state.temporada, historia: state.historia, tok: token })
+      }).then(function (r) { if (!r.ok) throw r; saved.textContent = 'Guardado \u2713'; setTimeout(function () { saved.textContent = ''; }, 2500); paintHint(); })
+        .catch(function (r) {
+          _tags[item.id] = prev; state.nuevo = !!(prev && prev.nuevo); state.temporada = (prev && prev.temporada) || ''; state.historia = (prev && prev.historia) || '';
+          cb.checked = state.nuevo; paintSeg(); hist.value = (prev && prev.historia) || storyOf(item); refresh();
+          showToast(adminErrorMsg(r), true);
+        });
+    }
+    cb.addEventListener('change', save);
+    hist.addEventListener('change', save);
+    refresh();
+    return det;
   }
 
   function renderCatList(query) {
