@@ -235,18 +235,17 @@
     if (storyBtn) storyBtn.hidden = !(storyText || notesText);
     if (story) {
       story.innerHTML = '';
-      if (notesText) {
-        var pn = document.createElement('p');
-        pn.className = 'fmt-story__notes';
-        pn.textContent = 'Notas: ' + notesText;
-        story.appendChild(pn);
-      }
-      if (storyText) {
-        var ph = document.createElement('p');
-        ph.className = 'fmt-story__text';
-        ph.textContent = storyText;
-        story.appendChild(ph);
-      }
+      [['Notas', notesText, 'fmt-story__notes'], ['A qué huele', storyText, 'fmt-story__text']].forEach(function (s) {
+        if (!s[1]) return;
+        var lb = document.createElement('p');
+        lb.className = 'fmt-story__label';
+        lb.textContent = s[0];
+        var tx = document.createElement('p');
+        tx.className = s[2];
+        tx.textContent = s[1];
+        story.appendChild(lb);
+        story.appendChild(tx);
+      });
     }
     setFmtTab('formatos');
     if (fmtHistory) {
