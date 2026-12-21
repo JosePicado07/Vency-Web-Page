@@ -3057,3 +3057,8 @@ a.coll-block:hover .coll-block__cta {
   line-height: 1;
 }
 
+
+/* Objetivos táctiles de al menos 44px en pantallas táctiles (solo pointer: coarse). */
+@media (pointer: coarse) {
+  button, .nav__link, .footer__link, .fmt-tab { min-height: 44px; min-width: 44px; }
+}

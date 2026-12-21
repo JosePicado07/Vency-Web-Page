@@ -244,6 +244,15 @@
       border: 1px solid #9a5b2e; border-radius: 20px; background: transparent;
       color: var(--volcanic-ink); cursor: pointer;
     }
+    /* Reseñas del catálogo (solo aprobadas, cargadas por el admin) */
+    .sol-card__reviews { margin-top: .5rem; font-size: .72rem; color: var(--volcanic-ink); }
+    .sol-card__reviews > summary { cursor: pointer; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; font-size: .66rem; min-height: 32px; display: flex; align-items: center; }
+    .sol-review { display: flex; gap: .5rem; align-items: flex-start; justify-content: space-between; padding: .35rem 0; border-top: 1px solid #d6d1c4; }
+    .sol-review-form { display: grid; gap: .4rem; margin-top: .5rem; }
+    .sol-review-form input, .sol-review-form select, .sol-review-form textarea {
+      font: inherit; font-size: .75rem; padding: .35rem .5rem; border: 1px solid #c9c4b8; border-radius: 6px; background: #fff; color: var(--volcanic-ink);
+    }
+    .sol-review-form label { display: flex; gap: .4rem; align-items: center; }
     .sol-card__actions { display: flex; flex-direction: column; gap: .35rem; flex-shrink: 0; }
     .sol-btn {
       padding: .38rem .7rem; border: 1px solid transparent; border-radius: 20px;

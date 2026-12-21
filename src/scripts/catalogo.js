@@ -106,8 +106,7 @@
     if (t && !t.hidden) setFmtTab(t.getAttribute('data-tab'));
   });
 
-  /* Reseñas en el modal. Los datos aún no existen: _reviews queda vacío y
-     la pestaña no aparece. ponytail: falta la capa de datos (guardar, aprobar en admin). */
+  /* Reseñas en el modal: vienen de /api/catalog-reviews (solo aprobadas por el admin). */
   var _reviews = {};
   function renderFmtReviews(list) {
     var btn = fmtModal && fmtModal.querySelector('.js-fmt-tab[data-tab="resenas"]');
@@ -301,8 +300,8 @@
     var src400 = /-400\.webp$/.test(src)
       ? src
       : src.replace(/^(.*\/)([^/]+)\.(?:png|jpe?g|avif)$/i, '$1_webp/$2-400.webp');
-    var src200 = src400.replace(/-400\.webp$/, '-200.webp');
-    return 'srcset="' + src200 + ' 200w, ' + src400 + ' 400w" sizes="(min-width: 640px) 25vw, 50vw"';
+    // Solo 400w: las variantes -200.webp no existen en el repo (daban 404 en móvil).
+    return 'srcset="' + src400 + ' 400w" sizes="(min-width: 640px) 25vw, 50vw"';
   }
 
   function debounce(fn, ms) {
@@ -944,7 +943,8 @@
     fetch('/api/catalog-request').then(function (r) { return r.json(); }).catch(function () { return []; }),
     fetch('/api/catalog-archive').then(function (r) { return r.json(); }).catch(function () { return {}; }),
     fetch('/api/inventory').then(function (r) { return r.json(); }).catch(function () { return {}; }),
-    fetch('/api/catalog-tags').then(function (r) { return r.json(); }).catch(function () { return {}; })
+    fetch('/api/catalog-tags').then(function (r) { return r.json(); }).catch(function () { return {}; }),
+    fetch('/api/catalog-reviews').then(function (r) { return r.json(); }).catch(function () { return {}; })
   ]).then(function (results) {
     _unavailable  = new Set((results[0].unavailable) || []);
     _kvEntries    = Array.isArray(results[1]) ? results[1] : [];
@@ -952,6 +952,7 @@
     (results[2].deleted || []).forEach(function (id) { _archivedBase.add(id); });
     _inventory    = (results[3] && results[3].inventory) || {};
     _tags         = (results[4] && results[4].tags) || {};
+    _reviews      = (results[5] && results[5].reviews) || {};
     initCatalog();
     applyTags();
 
