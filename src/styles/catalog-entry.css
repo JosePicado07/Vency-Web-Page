@@ -775,3 +775,11 @@
   font-family: 'Manrope', sans-serif; font-size: 0.58rem; font-weight: 600;
   letter-spacing: 0.14em; text-transform: uppercase; color: var(--warm-ochre);
 }
+
+/* Etiquetas en el modal de ficha (Nuevo / temporada) */
+.fmt-modal__tags {
+  font-family: 'Manrope', sans-serif; font-size: 0.6rem; font-weight: 700;
+  letter-spacing: 0.14em; text-transform: uppercase; color: var(--warm-ochre);
+  margin: 0 0 0.3rem;
+}
+.fmt-modal__tags[hidden] { display: none; }

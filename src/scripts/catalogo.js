@@ -180,6 +180,19 @@
     }
     fmtImg.alt = frag.name || '';
     fmtName.textContent = frag.name || '';
+    /* Etiquetas del admin (Nuevo / temporada), en una línea sobre el nombre. */
+    var tg = _tags[frag.id] || {};
+    var tagParts = [];
+    if (tg.nuevo) tagParts.push('Nuevo');
+    if (tg.temporada) tagParts.push({ verano: 'Verano', invierno: 'Invierno', todo: 'Todo el año' }[tg.temporada]);
+    var tagLine = fmtName.parentNode.querySelector('.fmt-modal__tags');
+    if (!tagLine) {
+      tagLine = document.createElement('p');
+      tagLine.className = 'fmt-modal__tags';
+      fmtName.parentNode.insertBefore(tagLine, fmtName);
+    }
+    tagLine.textContent = tagParts.join(' · ');
+    tagLine.hidden = !tagParts.length;
     if (fmtHistory) {
       if (frag.href) {
         fmtHistory.href = frag.href;
