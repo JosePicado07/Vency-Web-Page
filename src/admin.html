@@ -253,6 +253,11 @@
       font: inherit; font-size: .75rem; padding: .35rem .5rem; border: 1px solid #c9c4b8; border-radius: 6px; background: #fff; color: var(--volcanic-ink);
     }
     .sol-review-form label { display: flex; gap: .4rem; align-items: center; }
+    .sol-texts-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .6rem 1rem; margin: .9rem 1rem .75rem; padding: .7rem .9rem; border: 1px solid #e0dacb; border-radius: 10px; background: #faf6ec; }
+    .sol-texts-bar__info { display: flex; flex-direction: column; gap: .15rem; flex: 1 1 14rem; min-width: 0; }
+    .sol-texts-bar__info strong { font-size: .8rem; color: var(--volcanic-ink); }
+    .sol-texts-bar__info span { font-size: .72rem; line-height: 1.35; color: var(--ink-muted); }
+    .sol-texts-bar__btns { display: flex; gap: .5rem; flex: 0 0 auto; }
     .sol-card__hist.is-draft { background: #faf6ec; font-style: italic; }
     .sol-card__hist { width: 100%; margin-top: .4rem; font: inherit; font-size: .75rem; padding: .35rem .5rem; border: 1px solid #c9c4b8; border-radius: 6px; background: #fff; color: var(--volcanic-ink); resize: vertical; }
     .sol-card__actions { display: flex; flex-direction: column; gap: .35rem; flex-shrink: 0; }
@@ -912,7 +917,7 @@
   <script src="scripts/fragrance-data.js?v=62"></script>
   <script src="scripts/catalogo-data.js?v=53"></script>
   <script src="scripts/stories-data.js?v=1"></script>
-  <script src="scripts/admin.js?v=38"></script>
+  <script src="scripts/admin.js?v=40"></script>
   <!-- PWA install bottom sheet -->
   <div class="pwa-install" id="js-pwa-install" hidden role="dialog" aria-modal="true" aria-label="Instalar aplicación">
     <div class="pwa-install__backdrop" id="js-pwa-backdrop"></div>

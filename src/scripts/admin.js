@@ -111,7 +111,8 @@
   // Exportar / importar los textos "a qué huele" en CSV (se abre y edita en Excel o Google Sheets).
   // Importa solo las filas que cambiaron; conserva Nuevo/temporada; empareja por id (o marca+nombre).
   (function setupStoryExport() {
-    if (!searchInput || !searchInput.parentNode) return;
+    var anchor = document.querySelector('.sol-show-archived-row'); /* pestaña Catálogo */
+    if (!anchor || !anchor.parentNode) return;
     function csvCell(v) { return '"' + String(v == null ? '' : v).replace(/"/g, '""').replace(/\r?\n/g, ' ') + '"'; }
     function parseCsv(text) {
       text = text.replace(/^\uFEFF/, '');
@@ -133,7 +134,7 @@
       return rows;
     }
     var exportBtn = document.createElement('button');
-    exportBtn.type = 'button'; exportBtn.className = 'sol-btn sol-btn--edit'; exportBtn.textContent = 'Exportar textos "a qué huele"';
+    exportBtn.type = 'button'; exportBtn.className = 'sol-btn sol-btn--edit'; exportBtn.textContent = 'Exportar CSV';
     exportBtn.addEventListener('click', function () {
       var lines = [['id', 'marca', 'nombre', 'notas', 'texto', 'origen'].join(';')];
       solAllItems.forEach(function (it) {
@@ -151,7 +152,7 @@
     var file = document.createElement('input');
     file.type = 'file'; file.accept = '.csv,.txt,.json,text/csv,application/json'; file.hidden = true;
     var btn = document.createElement('button');
-    btn.type = 'button'; btn.className = 'sol-btn sol-btn--edit'; btn.textContent = 'Importar textos "a qué huele"';
+    btn.type = 'button'; btn.className = 'sol-btn sol-btn--edit'; btn.textContent = 'Importar CSV';
     btn.addEventListener('click', function () { file.click(); });
     file.addEventListener('change', function () {
       var f = file.files[0]; file.value = '';
@@ -201,13 +202,20 @@
           });
         }, Promise.resolve()).then(function () {
           showToast('Importados: ' + done + (failed ? ' · con error: ' + failed : ''), !!failed);
-          renderCatList(searchInput.value);
+          renderCatList(searchInput ? searchInput.value : '');
         });
       }).catch(function () { showToast('Archivo inválido (necesita columnas id o marca+nombre, y texto)', true); });
     });
-    searchInput.parentNode.appendChild(exportBtn);
-    searchInput.parentNode.appendChild(btn);
-    searchInput.parentNode.appendChild(file);
+    var bar = document.createElement('div');
+    bar.className = 'sol-texts-bar';
+    var info = document.createElement('div');
+    info.className = 'sol-texts-bar__info';
+    info.innerHTML = '<strong>Textos "a qué huele"</strong><span>Descárgalos todos en CSV, edítalos en Excel o Sheets y súbelos de nuevo. Solo se guardan los que cambiaron.</span>';
+    var btns = document.createElement('div');
+    btns.className = 'sol-texts-bar__btns';
+    btns.appendChild(exportBtn); btns.appendChild(btn); btns.appendChild(file);
+    bar.appendChild(info); bar.appendChild(btns);
+    anchor.parentNode.insertBefore(bar, anchor);
   })();
   var invListEl     = document.getElementById('js-inv-list');
   var invSentinel   = document.getElementById('js-inv-sentinel');
