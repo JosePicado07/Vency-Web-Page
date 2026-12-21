@@ -177,6 +177,54 @@
       window.VencyCart.addItem(fmtFrag, selected.value);
       closeFmtModal();
     });
+
+    /* Gestos táctiles (se escuchan en todo el fondo, la hoja puede quedar baja si el contenido es corto):
+       arrastrar hacia abajo cierra; deslizar a los lados DENTRO de la hoja cambia de pestaña. */
+    (function () {
+      var sx = 0, sy = 0, dy = 0, top = 0, decided = false, horiz = false, drag = false, inSheet = false;
+      function reset() { fmtModal.style.transition = ''; fmtModal.style.transform = ''; }
+      fmtOverlay.addEventListener('touchstart', function (e) {
+        if (e.touches.length !== 1) return;
+        inSheet = !!e.target.closest('.fmt-modal');
+        sx = e.touches[0].clientX; sy = e.touches[0].clientY;
+        dy = 0; top = fmtModal.scrollTop; decided = false; horiz = false; drag = false;
+      }, { passive: true });
+      fmtOverlay.addEventListener('touchmove', function (e) {
+        if (e.touches.length !== 1) return;
+        var dx = e.touches[0].clientX - sx;
+        dy = e.touches[0].clientY - sy;
+        if (!decided) {
+          if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+          decided = true;
+          horiz = Math.abs(dx) > Math.abs(dy);
+          drag = !horiz && dy > 0 && top <= 0; /* solo si el contenido está arriba del todo */
+        }
+        if (drag) {
+          fmtModal.style.transition = 'none';
+          fmtModal.style.transform = 'translateY(' + Math.max(0, dy) + 'px)';
+        }
+      }, { passive: true });
+      fmtOverlay.addEventListener('touchend', function (e) {
+        var dx = e.changedTouches[0].clientX - sx;
+        if (drag) {
+          drag = false;
+          if (dy > 110) {
+            fmtModal.style.transition = 'transform 0.22s ease-out';
+            fmtModal.style.transform = 'translateY(100%)';
+            closeFmtModal();
+            setTimeout(reset, 450);
+          } else { reset(); }
+          return;
+        }
+        if (inSheet && decided && horiz && Math.abs(dx) > 60) {
+          var tabs = Array.prototype.slice.call(fmtModal.querySelectorAll('.js-fmt-tab')).filter(function (t) { return !t.hidden; });
+          var cur = tabs.findIndex(function (t) { return t.classList.contains('is-on'); });
+          var next = tabs[cur + (dx < 0 ? 1 : -1)];
+          if (next) setFmtTab(next.getAttribute('data-tab'));
+        }
+      }, { passive: true });
+      fmtOverlay.addEventListener('touchcancel', function () { drag = false; reset(); }, { passive: true });
+    })();
   }
 
   function openFmtModal(frag) {
@@ -282,6 +330,7 @@
     fmtConfirm.disabled = true;
     fmtConfirm.textContent = 'Elegí un formato';
     _fmtTrigger = document.activeElement;
+    fmtModal.style.transition = ''; fmtModal.style.transform = ''; /* limpia restos de un arrastre previo */
     fmtOverlay.classList.add('is-open');
     /* El gesto/botón "atrás" del celular cierra el modal en vez de salir de la página. */
     if (!_fmtHist) { history.pushState({ vencyFmt: 1 }, ''); _fmtHist = true; }
