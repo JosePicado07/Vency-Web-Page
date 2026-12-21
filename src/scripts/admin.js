@@ -102,6 +102,55 @@
   var searchInput   = document.getElementById('js-search');
   var fragList      = document.getElementById('js-frag-list');
   var fragSentinel  = document.getElementById('js-frag-sentinel');
+
+  // Importar textos "a qué huele" desde un JSON [{brand, name, texto}]. Empareja por marca+nombre,
+  // no pisa textos ya escritos y conserva Nuevo/temporada.
+  (function setupStoryImport() {
+    if (!searchInput || !searchInput.parentNode) return;
+    var file = document.createElement('input');
+    file.type = 'file'; file.accept = '.json,application/json'; file.hidden = true;
+    var btn = document.createElement('button');
+    btn.type = 'button'; btn.className = 'sol-btn sol-btn--edit'; btn.textContent = 'Importar textos "a qué huele"';
+    btn.addEventListener('click', function () { file.click(); });
+    file.addEventListener('change', function () {
+      var f = file.files[0]; file.value = '';
+      if (!f) return;
+      f.text().then(function (txt) {
+        var list = JSON.parse(txt);
+        if (!Array.isArray(list)) throw new Error('formato');
+        var byKey = {};
+        solAllItems.forEach(function (it) { byKey[(it.brand || '').toLowerCase() + '|' + it.name.toLowerCase()] = it; });
+        var todo = [], missing = 0, skipped = 0;
+        list.forEach(function (e) {
+          var it = byKey[String(e.brand || '').toLowerCase() + '|' + String(e.name || '').toLowerCase()];
+          var texto = String(e.texto || '').trim().slice(0, 600);
+          if (!it || !texto) { missing++; return; }
+          if ((_tags[it.id] || {}).historia) { skipped++; return; }
+          todo.push({ id: it.id, texto: texto });
+        });
+        if (!todo.length) { showToast('Nada que importar (sin coincidencias: ' + missing + ', ya con texto: ' + skipped + ')', true); return; }
+        if (!window.confirm('Se guardarán ' + todo.length + ' textos (sin coincidencia: ' + missing + ', ya tenían texto: ' + skipped + '). ¿Continuar?')) return;
+        var done = 0, failed = 0;
+        return todo.reduce(function (p, t) {
+          return p.then(function () {
+            var tg = _tags[t.id] || {};
+            return fetch('/api/catalog-tags', {
+              method: 'POST', headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ id: t.id, nuevo: !!tg.nuevo, temporada: tg.temporada || '', historia: t.texto, tok: token })
+            }).then(function (r) {
+              if (!r.ok) { failed++; return; }
+              _tags[t.id] = { nuevo: !!tg.nuevo, temporada: tg.temporada || '', historia: t.texto }; done++;
+            }).catch(function () { failed++; });
+          });
+        }, Promise.resolve()).then(function () {
+          showToast('Importados: ' + done + (failed ? ' · con error: ' + failed : ''), !!failed);
+          renderCatList(searchInput.value);
+        });
+      }).catch(function () { showToast('Archivo inválido', true); });
+    });
+    searchInput.parentNode.appendChild(btn);
+    searchInput.parentNode.appendChild(file);
+  })();
   var invListEl     = document.getElementById('js-inv-list');
   var invSentinel   = document.getElementById('js-inv-sentinel');
   var invHintEl     = document.getElementById('js-inv-hint');
