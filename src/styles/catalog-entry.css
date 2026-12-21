@@ -792,6 +792,7 @@
   font-family: 'Manrope', sans-serif; font-size: 0.62rem; font-weight: 700;
   letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink-muted);
 }
+.fmt-tab { transition: color 0.2s, border-bottom-color 0.2s; }
 .fmt-tab.is-on { color: var(--volcanic-ink); border-bottom-color: var(--warm-ochre); }
 .fmt-tab[hidden], .fmt-tabs__panel[hidden] { display: none; }
 .fmt-reviews { list-style: none; margin: 0; padding: 0; }
@@ -809,3 +810,11 @@
 
 /* Gestos del modal: el scroll interno no se encadena a la página (evita tirar-para-refrescar al arrastrar hacia abajo) */
 .fmt-modal { overscroll-behavior: contain; }
+
+/* Cambio de pestaña: el panel entra con un fundido corto (solo opacity/transform: corre en el compositor, igual de fluido a 60 o 120 Hz). */
+@keyframes fmt-panel-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.fmt-tabs__panel.is-enter { animation: fmt-panel-in 0.2s ease-out; }
+@media (prefers-reduced-motion: reduce) {
+  .fmt-tabs__panel.is-enter { animation: none; }
+  .fmt-tab { transition: none; }
+}

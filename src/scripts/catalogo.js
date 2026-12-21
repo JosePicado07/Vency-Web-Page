@@ -90,7 +90,7 @@
   var fmtNotes    = fmtModal && fmtModal.querySelector('.js-fmt-notes');
 
   /* Pestañas del modal: Formatos (compra) y Reseñas (solo si hay reseñas). */
-  function setFmtTab(tab) {
+  function setFmtTab(tab, animate) {
     if (!fmtModal) return;
     fmtModal.querySelectorAll('.js-fmt-tab').forEach(function (b) {
       var on = b.getAttribute('data-tab') === tab;
@@ -99,11 +99,12 @@
     });
     fmtModal.querySelectorAll('.js-fmt-panel').forEach(function (p) {
       p.hidden = p.getAttribute('data-panel') !== tab;
+      p.classList.toggle('is-enter', !!animate && !p.hidden); /* fundido solo si el usuario cambia de pestaña, no al abrir */
     });
   }
   if (fmtModal) fmtModal.addEventListener('click', function (e) {
     var t = e.target.closest && e.target.closest('.js-fmt-tab');
-    if (t && !t.hidden) setFmtTab(t.getAttribute('data-tab'));
+    if (t && !t.hidden) setFmtTab(t.getAttribute('data-tab'), true);
   });
 
   /* Reseñas en el modal: vienen de /api/catalog-reviews (solo aprobadas por el admin). */
@@ -181,13 +182,26 @@
     /* Gestos táctiles (se escuchan en todo el fondo, la hoja puede quedar baja si el contenido es corto):
        arrastrar hacia abajo cierra; deslizar a los lados DENTRO de la hoja cambia de pestaña. */
     (function () {
-      var sx = 0, sy = 0, dy = 0, top = 0, decided = false, horiz = false, drag = false, inSheet = false;
-      function reset() { fmtModal.style.transition = ''; fmtModal.style.transform = ''; }
+      var sx = 0, sy = 0, dy = 0, ly = 0, lt = 0, vy = 0, top = 0, raf = 0, resetT = 0;
+      var decided = false, horiz = false, drag = false, inSheet = false;
+      function reset() {
+        clearTimeout(resetT); cancelAnimationFrame(raf); raf = 0;
+        fmtModal.style.transition = ''; fmtModal.style.transform = ''; fmtModal.style.willChange = '';
+        fmtOverlay.style.transition = ''; fmtOverlay.style.opacity = '';
+      }
+      /* Una sola escritura por cuadro: sigue el refresco de la pantalla (60/90/120 Hz) sin trabajo de más. */
+      function paint() {
+        raf = 0;
+        fmtModal.style.transform = 'translateY(' + Math.max(0, dy) + 'px)';
+        fmtOverlay.style.opacity = String(1 - Math.min(1, Math.max(0, dy) / fmtModal.offsetHeight) * 0.7);
+      }
       fmtOverlay.addEventListener('touchstart', function (e) {
         if (e.touches.length !== 1) return;
+        clearTimeout(resetT);
         inSheet = !!e.target.closest('.fmt-modal');
         sx = e.touches[0].clientX; sy = e.touches[0].clientY;
-        dy = 0; top = fmtModal.scrollTop; decided = false; horiz = false; drag = false;
+        dy = 0; ly = 0; lt = e.timeStamp; vy = 0;
+        top = fmtModal.scrollTop; decided = false; horiz = false; drag = false;
       }, { passive: true });
       fmtOverlay.addEventListener('touchmove', function (e) {
         if (e.touches.length !== 1) return;
@@ -198,29 +212,40 @@
           decided = true;
           horiz = Math.abs(dx) > Math.abs(dy);
           drag = !horiz && dy > 0 && top <= 0; /* solo si el contenido está arriba del todo */
+          if (drag) {
+            fmtModal.style.transition = 'none'; fmtOverlay.style.transition = 'none';
+            fmtModal.style.willChange = 'transform';
+          }
         }
         if (drag) {
-          fmtModal.style.transition = 'none';
-          fmtModal.style.transform = 'translateY(' + Math.max(0, dy) + 'px)';
+          var dt = e.timeStamp - lt;
+          if (dt > 0) { vy = 0.6 * ((dy - ly) / dt) + 0.4 * vy; ly = dy; lt = e.timeStamp; } /* px/ms, suavizada */
+          if (e.cancelable) e.preventDefault(); /* el navegador no debe empezar su scroll ni "tirar para recargar" */
+          if (!raf) raf = requestAnimationFrame(paint);
         }
-      }, { passive: true });
+      }, { passive: false });
       fmtOverlay.addEventListener('touchend', function (e) {
         var dx = e.changedTouches[0].clientX - sx;
         if (drag) {
           drag = false;
-          if (dy > 110) {
-            fmtModal.style.transition = 'transform 0.22s ease-out';
+          cancelAnimationFrame(raf); raf = 0;
+          if (dy > 70 || (vy > 0.3 && dy > 15)) { /* arrastre largo o gesto rápido */
+            /* La duración depende de lo que falta y de la velocidad del dedo (tiempo, no cuadros). */
+            var ms = Math.round(Math.min(200, Math.max(120, (fmtModal.offsetHeight - dy) / Math.max(vy, 1.2))));
+            fmtModal.style.transition = 'transform ' + ms + 'ms ease-out';
+            fmtOverlay.style.transition = 'opacity ' + ms + 'ms ease-out';
             fmtModal.style.transform = 'translateY(100%)';
+            fmtOverlay.style.opacity = '0';
             closeFmtModal();
-            setTimeout(reset, 450);
-          } else { reset(); }
+            resetT = setTimeout(reset, ms + 150);
+          } else { reset(); } /* vuelve con la transición normal de la hoja */
           return;
         }
         if (inSheet && decided && horiz && Math.abs(dx) > 60) {
           var tabs = Array.prototype.slice.call(fmtModal.querySelectorAll('.js-fmt-tab')).filter(function (t) { return !t.hidden; });
           var cur = tabs.findIndex(function (t) { return t.classList.contains('is-on'); });
           var next = tabs[cur + (dx < 0 ? 1 : -1)];
-          if (next) setFmtTab(next.getAttribute('data-tab'));
+          if (next) setFmtTab(next.getAttribute('data-tab'), true);
         }
       }, { passive: true });
       fmtOverlay.addEventListener('touchcancel', function () { drag = false; reset(); }, { passive: true });
@@ -330,11 +355,11 @@
     fmtConfirm.disabled = true;
     fmtConfirm.textContent = 'Elegí un formato';
     _fmtTrigger = document.activeElement;
-    fmtModal.style.transition = ''; fmtModal.style.transform = ''; /* limpia restos de un arrastre previo */
+    fmtModal.style.transition = ''; fmtModal.style.transform = ''; fmtOverlay.style.transition = ''; fmtOverlay.style.opacity = ''; /* limpia restos de un arrastre previo */
     fmtOverlay.classList.add('is-open');
     /* El gesto/botón "atrás" del celular cierra el modal en vez de salir de la página. */
     if (!_fmtHist) { history.pushState({ vencyFmt: 1 }, ''); _fmtHist = true; }
-    if (fmtClose) fmtClose.focus();
+    if (fmtClose) fmtClose.focus({ preventScroll: true });
   }
 
   var _fmtHist = false;
