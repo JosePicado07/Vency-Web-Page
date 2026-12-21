@@ -227,6 +227,27 @@
     tagLine.textContent = tagParts.join(' · ');
     tagLine.hidden = !tagParts.length;
     renderFmtReviews(_reviews[frag.id] || []);
+    /* Pestaña "Notas e historia": notas del perfume + historia corta del admin. */
+    var storyText = tg.historia || '';
+    var notesText = fmtNotes && !fmtNotes.hidden ? fmtNotes.textContent : '';
+    var storyBtn  = fmtModal.querySelector('.js-fmt-tab[data-tab="historia"]');
+    var story     = fmtModal.querySelector('.js-fmt-story');
+    if (storyBtn) storyBtn.hidden = !(storyText || notesText);
+    if (story) {
+      story.innerHTML = '';
+      if (notesText) {
+        var pn = document.createElement('p');
+        pn.className = 'fmt-story__notes';
+        pn.textContent = 'Notas: ' + notesText;
+        story.appendChild(pn);
+      }
+      if (storyText) {
+        var ph = document.createElement('p');
+        ph.className = 'fmt-story__text';
+        ph.textContent = storyText;
+        story.appendChild(ph);
+      }
+    }
     setFmtTab('formatos');
     if (fmtHistory) {
       if (frag.href) {

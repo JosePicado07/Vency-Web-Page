@@ -799,3 +799,8 @@
 .fmt-review__head { display: flex; justify-content: space-between; font-size: 0.7rem; color: var(--ink-muted); margin-bottom: 0.25rem; }
 .fmt-review__stars { color: var(--warm-ochre); letter-spacing: 1px; }
 .fmt-review__alias { font-size: 0.7rem; color: var(--ink-muted); margin: 0.25rem 0 0; }
+
+/* Pestaña "Notas e historia" del modal */
+.fmt-story { font-size: 0.85rem; line-height: 1.55; color: var(--volcanic-ink); }
+.fmt-story__notes { font-size: 0.7rem; letter-spacing: 0.06em; color: var(--ink-muted); margin: 0 0 0.6rem; }
+.fmt-story__text { margin: 0; }

@@ -1867,26 +1867,38 @@
       sel.appendChild(op);
     });
 
+    // Historia corta del perfume (pestaña "Notas e historia" del modal).
+    var hist = document.createElement('textarea');
+    hist.rows = 2;
+    hist.maxLength = 600;
+    hist.placeholder = 'Historia corta del perfume (opcional)';
+    hist.value = tg.historia || '';
+    hist.className = 'sol-card__hist';
+
     function save() {
       var prev = _tags[item.id];
-      _tags[item.id] = { nuevo: cb.checked, temporada: sel.value };
+      var next = { nuevo: cb.checked, temporada: sel.value, historia: hist.value.trim() };
+      _tags[item.id] = next;
       fetch('/api/catalog-tags', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id: item.id, nuevo: cb.checked, temporada: sel.value, tok: token })
+        body: JSON.stringify({ id: item.id, nuevo: next.nuevo, temporada: next.temporada, historia: next.historia, tok: token })
       }).then(function (r) { if (!r.ok) throw r; })
         .catch(function (r) {
           _tags[item.id] = prev;
           cb.checked = !!(prev && prev.nuevo);
           sel.value = (prev && prev.temporada) || '';
+          hist.value = (prev && prev.historia) || '';
           showToast(adminErrorMsg(r), true);
         });
     }
     cb.addEventListener('change', save);
     sel.addEventListener('change', save);
+    hist.addEventListener('change', save);
 
     wrap.appendChild(lbl);
     wrap.appendChild(sel);
+    wrap.appendChild(hist);
     return wrap;
   }
 
