@@ -176,7 +176,7 @@
 @media (prefers-reduced-motion: no-preference) {
   .fmt-overlay { backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); }
 }
-.fmt-overlay.is-open { opacity: 1; pointer-events: auto; transition: opacity 0.35s var(--ease-expo); }
+.fmt-overlay.is-open { opacity: 1; pointer-events: auto; transition: opacity 0.25s ease-out; }
 /* En celulares el blur animado es lo más caro de pintar; el fondo ya oscurece. */
 @media (pointer: coarse) { .fmt-overlay { backdrop-filter: none; -webkit-backdrop-filter: none; } }
 
@@ -201,7 +201,7 @@
   max-height: 92dvh;
   overflow-y: auto;
 }
-.fmt-overlay.is-open .fmt-modal { transform: translateY(0); transition: transform 0.45s var(--ease-expo); }
+.fmt-overlay.is-open .fmt-modal { transform: translateY(0); transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1); }
 
 @media (min-width: 700px) {
   .fmt-modal {

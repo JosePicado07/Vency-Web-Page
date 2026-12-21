@@ -90,7 +90,7 @@
   var fmtNotes    = fmtModal && fmtModal.querySelector('.js-fmt-notes');
 
   /* Pestañas del modal: Formatos (compra) y Reseñas (solo si hay reseñas). */
-  function setFmtTab(tab) {
+  function setFmtTab(tab, animate) {
     if (!fmtModal) return;
     fmtModal.querySelectorAll('.js-fmt-tab').forEach(function (b) {
       var on = b.getAttribute('data-tab') === tab;
@@ -99,11 +99,12 @@
     });
     fmtModal.querySelectorAll('.js-fmt-panel').forEach(function (p) {
       p.hidden = p.getAttribute('data-panel') !== tab;
+      p.classList.toggle('is-enter', !!animate && !p.hidden); /* fundido solo si el usuario cambia de pestaña, no al abrir */
     });
   }
   if (fmtModal) fmtModal.addEventListener('click', function (e) {
     var t = e.target.closest && e.target.closest('.js-fmt-tab');
-    if (t && !t.hidden) setFmtTab(t.getAttribute('data-tab'));
+    if (t && !t.hidden) setFmtTab(t.getAttribute('data-tab'), true);
   });
 
   /* Reseñas en el modal: vienen de /api/catalog-reviews (solo aprobadas por el admin). */
@@ -244,7 +245,7 @@
           var tabs = Array.prototype.slice.call(fmtModal.querySelectorAll('.js-fmt-tab')).filter(function (t) { return !t.hidden; });
           var cur = tabs.findIndex(function (t) { return t.classList.contains('is-on'); });
           var next = tabs[cur + (dx < 0 ? 1 : -1)];
-          if (next) setFmtTab(next.getAttribute('data-tab'));
+          if (next) setFmtTab(next.getAttribute('data-tab'), true);
         }
       }, { passive: true });
       fmtOverlay.addEventListener('touchcancel', function () { drag = false; reset(); }, { passive: true });
@@ -358,7 +359,7 @@
     fmtOverlay.classList.add('is-open');
     /* El gesto/botón "atrás" del celular cierra el modal en vez de salir de la página. */
     if (!_fmtHist) { history.pushState({ vencyFmt: 1 }, ''); _fmtHist = true; }
-    if (fmtClose) fmtClose.focus();
+    if (fmtClose) fmtClose.focus({ preventScroll: true });
   }
 
   var _fmtHist = false;

@@ -813,8 +813,8 @@
 
 /* Cambio de pestaña: el panel entra con un fundido corto (solo opacity/transform: corre en el compositor, igual de fluido a 60 o 120 Hz). */
 @keyframes fmt-panel-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
-.fmt-tabs__panel:not([hidden]) { animation: fmt-panel-in 0.2s ease-out; }
+.fmt-tabs__panel.is-enter { animation: fmt-panel-in 0.2s ease-out; }
 @media (prefers-reduced-motion: reduce) {
-  .fmt-tabs__panel:not([hidden]) { animation: none; }
+  .fmt-tabs__panel.is-enter { animation: none; }
   .fmt-tab { transition: none; }
 }
