@@ -229,7 +229,7 @@
     renderFmtReviews(_reviews[frag.id] || []);
     /* Pestaña "Notas e historia": notas del perfume + historia corta del admin. */
     var storyText = tg.historia || '';
-    var notesText = fmtNotes && !fmtNotes.hidden ? fmtNotes.textContent : '';
+    var notesText = frag.notes || '';
     var storyBtn  = fmtModal.querySelector('.js-fmt-tab[data-tab="historia"]');
     var story     = fmtModal.querySelector('.js-fmt-story');
     if (storyBtn) storyBtn.hidden = !(storyText || notesText);

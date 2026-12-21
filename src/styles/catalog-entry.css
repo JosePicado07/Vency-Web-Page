@@ -801,6 +801,6 @@
 .fmt-review__alias { font-size: 0.7rem; color: var(--ink-muted); margin: 0.25rem 0 0; }
 
 /* Pestaña "Notas e historia" del modal */
-.fmt-story { font-size: 0.85rem; line-height: 1.55; color: var(--volcanic-ink); }
-.fmt-story__notes { font-size: 0.7rem; letter-spacing: 0.06em; color: var(--ink-muted); margin: 0 0 0.6rem; }
+.fmt-story { font-size: 1.05rem; line-height: 1.6; color: var(--volcanic-ink); padding-bottom: 5rem; /* espacio para el botón flotante de WhatsApp */ }
+.fmt-story__notes { font-size: 0.9rem; letter-spacing: 0.04em; color: var(--ink-muted); margin: 0 0 0.8rem; }
 .fmt-story__text { margin: 0; }
