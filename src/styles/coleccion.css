@@ -169,6 +169,7 @@
   background: oklch(18% 0.01 60 / 0.55);
   opacity: 0;
   pointer-events: none;
+  overscroll-behavior: none;
   transition: opacity 0.25s ease-out; /* cierre: más corto que la apertura */
   padding: 0;
 }

@@ -219,17 +219,18 @@
         if (drag) {
           var dt = e.timeStamp - lt;
           if (dt > 0) { vy = 0.6 * ((dy - ly) / dt) + 0.4 * vy; ly = dy; lt = e.timeStamp; } /* px/ms, suavizada */
+          if (e.cancelable) e.preventDefault(); /* el navegador no debe empezar su scroll ni "tirar para recargar" */
           if (!raf) raf = requestAnimationFrame(paint);
         }
-      }, { passive: true });
+      }, { passive: false });
       fmtOverlay.addEventListener('touchend', function (e) {
         var dx = e.changedTouches[0].clientX - sx;
         if (drag) {
           drag = false;
           cancelAnimationFrame(raf); raf = 0;
-          if (dy > 110 || (vy > 0.5 && dy > 20)) { /* arrastre largo o gesto rápido */
+          if (dy > 70 || (vy > 0.3 && dy > 15)) { /* arrastre largo o gesto rápido */
             /* La duración depende de lo que falta y de la velocidad del dedo (tiempo, no cuadros). */
-            var ms = Math.round(Math.min(320, Math.max(160, (fmtModal.offsetHeight - dy) / Math.max(vy, 0.6))));
+            var ms = Math.round(Math.min(200, Math.max(120, (fmtModal.offsetHeight - dy) / Math.max(vy, 1.2))));
             fmtModal.style.transition = 'transform ' + ms + 'ms ease-out';
             fmtOverlay.style.transition = 'opacity ' + ms + 'ms ease-out';
             fmtModal.style.transform = 'translateY(100%)';
