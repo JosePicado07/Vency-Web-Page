@@ -1,7 +1,7 @@
 /**
- * GET  /api/catalog-tags — returns { tags: { [id]: { nuevo: bool, temporada: '' | 'verano' | 'invierno' | 'todo' } } }
- * POST /api/catalog-tags — admin, body: { tok, id, nuevo: bool, temporada: string }
- *   nuevo=false and temporada='' removes the entry.
+ * GET  /api/catalog-tags — returns { tags: { [id]: { nuevo, temporada, historia } } }
+ * POST /api/catalog-tags — admin, body: { tok, id, nuevo, temporada, historia? }
+ *   historia omitido = no cambia el texto. Sin nuevo, temporada ni historia, se borra la entrada.
  */
 import { requireAdmin, PRODUCT_ID_RE } from '../_lib/auth.js';
 
@@ -25,7 +25,7 @@ export async function onRequestPost(context) {
   const denied = await requireAdmin(context.env, body && body.tok);
   if (denied) return denied;
 
-  const { id, nuevo, temporada } = body;
+  const { id, nuevo, temporada, historia } = body;
   if (typeof id !== 'string' || !PRODUCT_ID_RE.test(id)) {
     return Response.json({ error: 'Missing id' }, { status: 400 });
   }
@@ -33,17 +33,24 @@ export async function onRequestPost(context) {
     return Response.json({ error: 'Invalid temporada' }, { status: 400 });
   }
 
+  if (historia !== undefined && (typeof historia !== 'string' || historia.length > 600)) {
+    return Response.json({ error: 'Invalid historia' }, { status: 400 });
+  }
+
   const raw = await context.env.VENCY_CATALOG.get(KV_KEY);
   const tags = raw ? JSON.parse(raw) : {};
+  const exists = Object.prototype.hasOwnProperty.call(tags, id);
+  // historia undefined = no tocar el texto que ya existe.
+  const prevHistoria = exists && tags[id].historia ? tags[id].historia : '';
+  const nextHistoria = historia === undefined ? prevHistoria : historia.trim();
 
-  if (!nuevo && !temporada) {
+  if (!nuevo && !temporada && !nextHistoria) {
     delete tags[id];
   } else {
-    const exists = Object.prototype.hasOwnProperty.call(tags, id);
     if (!exists && Object.keys(tags).length >= MAX_ENTRIES) {
       return Response.json({ error: 'Too many entries' }, { status: 400 });
     }
-    tags[id] = { nuevo: !!nuevo, temporada: temporada || '' };
+    tags[id] = { nuevo: !!nuevo, temporada: temporada || '', historia: nextHistoria };
   }
 
   await context.env.VENCY_CATALOG.put(KV_KEY, JSON.stringify(tags));

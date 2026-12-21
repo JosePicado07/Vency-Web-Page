@@ -227,6 +227,26 @@
     tagLine.textContent = tagParts.join(' · ');
     tagLine.hidden = !tagParts.length;
     renderFmtReviews(_reviews[frag.id] || []);
+    /* Pestaña "Notas e historia": notas del perfume + historia corta del admin. */
+    var storyText = tg.historia || (window.VENCY_STORIES || {})[frag.id] || '';
+    var notesText = frag.notes || '';
+    var storyBtn  = fmtModal.querySelector('.js-fmt-tab[data-tab="historia"]');
+    var story     = fmtModal.querySelector('.js-fmt-story');
+    if (storyBtn) storyBtn.hidden = !(storyText || notesText);
+    if (story) {
+      story.innerHTML = '';
+      [['Notas', notesText, 'fmt-story__notes'], ['A qué huele', storyText, 'fmt-story__text']].forEach(function (s) {
+        if (!s[1]) return;
+        var lb = document.createElement('p');
+        lb.className = 'fmt-story__label';
+        lb.textContent = s[0];
+        var tx = document.createElement('p');
+        tx.className = s[2];
+        tx.textContent = s[1];
+        story.appendChild(lb);
+        story.appendChild(tx);
+      });
+    }
     setFmtTab('formatos');
     if (fmtHistory) {
       if (frag.href) {
@@ -245,10 +265,8 @@
       if (frag.phrase) { fmtPhrase.textContent = frag.phrase; fmtPhrase.hidden = false; }
       else { fmtPhrase.hidden = true; }
     }
-    if (fmtNotes) {
-      if (frag.notes) { fmtNotes.textContent = frag.notes; fmtNotes.hidden = false; }
-      else { fmtNotes.hidden = true; }
-    }
+    /* Las notas ya no van arriba: viven en la pestaña "Notas e historia". */
+    if (fmtNotes) fmtNotes.hidden = true;
     var _P   = window.VENCY_PRICES;
     var tier = frag.cat || 'vency';
     var p30  = _P.b30[tier]  || _P.b30.vency;

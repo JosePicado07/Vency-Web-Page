@@ -799,3 +799,10 @@
 .fmt-review__head { display: flex; justify-content: space-between; font-size: 0.7rem; color: var(--ink-muted); margin-bottom: 0.25rem; }
 .fmt-review__stars { color: var(--warm-ochre); letter-spacing: 1px; }
 .fmt-review__alias { font-size: 0.7rem; color: var(--ink-muted); margin: 0.25rem 0 0; }
+
+/* Pestaña "Notas e historia" del modal: etiqueta como las pestañas, texto como Formatos */
+.fmt-story { padding: 1.1rem 0 5rem; /* 5rem libres para el botón flotante de WhatsApp */ }
+.fmt-story__label { font-family: 'Manrope', sans-serif; font-size: 0.62rem; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--warm-ochre); margin: 0 0 0.3rem; }
+.fmt-story__notes, .fmt-story__text { font-family: 'Bitter', serif; font-size: 1rem; line-height: 1.35; color: var(--volcanic-ink); margin: 0 0 1.1rem; }
+.fmt-story__notes { font-weight: 700; } /* igual que .fmt-option__label */
+.fmt-story__text { font-weight: 400; }
