@@ -66,6 +66,8 @@
         padding-bottom: 4rem;
       }
     }
+    /* overflow-x:hidden on body makes it a scroll container and breaks sticky; clip does not */
+    body { overflow-x: clip; }
     .guide-toc { display: none; }
     @media (min-width: 1024px) {
       .guide-toc {
