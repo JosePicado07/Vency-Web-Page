@@ -77,25 +77,25 @@
       title: 'Perfil Fresco y Vibrante',
       desc: 'Preferís fragancias limpias, energéticas y revitalizantes. Las notas cítricas, acuáticas y verdes son tu estilo. Ideales para climas cálidos y uso diurno.',
       familias: 'Cítrica · Fresca · Aromática',
-      recs: ['citrus-enigma', 'citrus-melody', 'citrus-nirvana', 'fresh-coast']
+      recs: ['citrus-enigma', 'citrus-melody', 'citrus-nirvana', 'fresh-coast', 'fresh-signature', 'luminous-dream', 'smoky-mandarin', 'aurum-mirage']
     },
     calido: {
       title: 'Perfil Cálido y Envolvente',
       desc: 'Te atraen las fragancias dulces, cremosas y reconfortantes. Vainilla, ámbar, especias y gourmand te definen. Perfectas para la noche y climas frescos.',
       familias: 'Oriental · Gourmand · Especiada',
-      recs: ['after-effect', 'fireside-memory', 'apple-whisper', 'last-light']
+      recs: ['after-effect', 'fireside-memory', 'apple-whisper', 'last-light', 'vanille-skin', 'silver-veil', 'golden-heritage', 'jagger-index', 'phantom-ratio', 'aurum-mirage', 'queen-essence']
     },
     elegante: {
       title: 'Perfil Sofisticado y Enigmático',
       desc: 'Buscás profundidad, carácter y distinción. Las maderas nobles, el cuero, el incienso y el oud son tu territorio. Fragancias con personalidad y estela.',
       familias: 'Amaderada · Oriental · Cuero',
-      recs: ['dark-sinner', 'exotic-contrast', 'sacred-oud', 'santal-code']
+      recs: ['dark-sinner', 'exotic-contrast', 'sacred-oud', 'santal-code', 'nomad-ritual', 'smoky-mandarin', 'phantom-ratio']
     },
     delicado: {
       title: 'Perfil Floral y Refinado',
       desc: 'Las flores te hablan. Preferís composiciones elegantes y suaves. Rosas, jazmines y pétalos suaves son tus aliados olfativos.',
       familias: 'Floral · Atalcada · Verde',
-      recs: ['rose-desire', 'dream-trap', 'vency-rouge', 'cherry-desire']
+      recs: ['rose-desire', 'dream-trap', 'vency-rouge', 'cherry-desire', 'queen-essence', 'rouge-elixir', 'santal-embrace', 'infusion-carmesi', 'aurum-mirage', 'vanille-skin']
     },
   };
 
@@ -116,10 +116,25 @@
     return RESULTS[top];
   }
 
-  function getRecFrags(ids) {
+  // Ids the shop does not sell right now (archived, deleted or sold out).
+  // The quiz only recommends what is active, so a failed lookup means NO
+  // recommendations (null), never a possibly-archived one.
+  var blockedP = null;
+  function loadBlocked() {
+    if (blockedP) return blockedP;
+    function j(url) { return fetch(url).then(function (r) { if (!r.ok) throw 0; return r.json(); }); }
+    blockedP = Promise.all([j('/api/catalog-archive'), j('/api/availability')]).then(function (r) {
+      return new Set([].concat(r[0].archived || [], r[0].deleted || [], r[1].unavailable || []));
+    }).catch(function () { blockedP = null; return null; });
+    return blockedP;
+  }
+
+  function getRecFrags(ids, blocked) {
     var catalog = window.VENCY_CATALOG || [];
     var out = [];
+    if (!blocked) return out;
     ids.forEach(function (id) {
+      if (blocked.has(id)) return;
       for (var i = 0; i < catalog.length; i++) {
         if (catalog[i].id === id) { out.push(catalog[i]); break; }
       }
@@ -180,8 +195,15 @@
   }
 
   function showResult() {
+    loadBlocked().then(function (blocked) {
+      if (currentStep < QUESTIONS.length) return; // restarted meanwhile
+      renderResult(blocked);
+    });
+  }
+
+  function renderResult(blocked) {
     var r    = getResult();
-    var recs = getRecFrags(r.recs || []).slice(0, 4);
+    var recs = getRecFrags(r.recs || [], blocked);
 
     var recsHtml = '';
     if (recs.length) {
@@ -218,6 +240,7 @@
   function openQuiz() {
     currentStep = 0;
     answers = {};
+    loadBlocked();
     overlay.classList.add('is-open');
     _scrollY = window.scrollY;
     document.body.style.cssText += ';overflow:hidden;position:fixed;top:-' + _scrollY + 'px;width:100%';
