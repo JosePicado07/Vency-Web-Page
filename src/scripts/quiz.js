@@ -77,25 +77,25 @@
       title: 'Perfil Fresco y Vibrante',
       desc: 'Preferís fragancias limpias, energéticas y revitalizantes. Las notas cítricas, acuáticas y verdes son tu estilo. Ideales para climas cálidos y uso diurno.',
       familias: 'Cítrica · Fresca · Aromática',
-      recs: ['citrus-enigma', 'citrus-melody', 'citrus-nirvana', 'fresh-coast', 'fresh-signature', 'luminous-dream', 'smoky-mandarin']
+      recs: ['citrus-enigma', 'citrus-melody', 'citrus-nirvana', 'fresh-coast', 'fresh-signature', 'luminous-dream', 'smoky-mandarin', 'aurum-mirage']
     },
     calido: {
       title: 'Perfil Cálido y Envolvente',
       desc: 'Te atraen las fragancias dulces, cremosas y reconfortantes. Vainilla, ámbar, especias y gourmand te definen. Perfectas para la noche y climas frescos.',
       familias: 'Oriental · Gourmand · Especiada',
-      recs: ['after-effect', 'fireside-memory', 'apple-whisper', 'last-light', 'vanille-skin', 'silver-veil', 'golden-heritage']
+      recs: ['after-effect', 'fireside-memory', 'apple-whisper', 'last-light', 'vanille-skin', 'silver-veil', 'golden-heritage', 'jagger-index', 'phantom-ratio', 'aurum-mirage', 'queen-essence']
     },
     elegante: {
       title: 'Perfil Sofisticado y Enigmático',
       desc: 'Buscás profundidad, carácter y distinción. Las maderas nobles, el cuero, el incienso y el oud son tu territorio. Fragancias con personalidad y estela.',
       familias: 'Amaderada · Oriental · Cuero',
-      recs: ['dark-sinner', 'exotic-contrast', 'sacred-oud', 'santal-code']
+      recs: ['dark-sinner', 'exotic-contrast', 'sacred-oud', 'santal-code', 'nomad-ritual', 'smoky-mandarin', 'phantom-ratio']
     },
     delicado: {
       title: 'Perfil Floral y Refinado',
       desc: 'Las flores te hablan. Preferís composiciones elegantes y suaves. Rosas, jazmines y pétalos suaves son tus aliados olfativos.',
       familias: 'Floral · Atalcada · Verde',
-      recs: ['rose-desire', 'dream-trap', 'vency-rouge', 'cherry-desire', 'queen-essence', 'rouge-elixir', 'santal-embrace']
+      recs: ['rose-desire', 'dream-trap', 'vency-rouge', 'cherry-desire', 'queen-essence', 'rouge-elixir', 'santal-embrace', 'infusion-carmesi', 'aurum-mirage', 'vanille-skin']
     },
   };
 
@@ -203,7 +203,7 @@
 
   function renderResult(blocked) {
     var r    = getResult();
-    var recs = getRecFrags(r.recs || [], blocked).slice(0, 4);
+    var recs = getRecFrags(r.recs || [], blocked);
 
     var recsHtml = '';
     if (recs.length) {
