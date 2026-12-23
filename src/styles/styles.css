@@ -3079,3 +3079,9 @@ a.coll-block:hover .coll-block__cta {
     align-items: center;
   }
 }
+
+/* Credit seal: quiet on the dark footer, in Vency's own label type. */
+.footer__seal { display: inline-flex; align-items: center; gap: 0.45em; margin-top: 0.75rem; padding: 0.55rem 1.1rem; border: 1px solid oklch(80% 0.02 90 / 0.35); border-radius: 99px; font: 500 0.675rem 'Manrope', sans-serif; letter-spacing: 0.13em; text-transform: uppercase; color: oklch(80% 0.02 90); text-decoration: none; transition: color 0.2s, border-color 0.2s; }
+.footer__seal:hover, .footer__seal:focus-visible { color: var(--botanical-parchment); border-color: var(--warm-ochre); }
+.footer__seal b { font-size: 0.85rem; font-weight: 700; letter-spacing: 0; text-transform: none; color: var(--botanical-parchment); }
+.footer__seal i { display: inline-block; width: 4px; height: 4px; margin-left: 2px; border-radius: 50%; background: var(--warm-ochre); }
