@@ -1,6 +1,6 @@
 /**
- * Anuncio de fragancia nueva (inicio y catálogo): una tarjeta pequeña en la
- * esquina, que no tapa la página ni pide foco.
+ * Anuncio de fragancia nueva (inicio y catálogo): una tarjeta compacta al
+ * centro, que no oscurece ni bloquea la página y no pide foco.
  *
  * El admin elige el perfume con "Anunciar en la tienda"; aquí se muestra una
  * vez por visitante y por perfume. Foto y nombre salen del catálogo, así
@@ -142,16 +142,19 @@
 
     var img = el('img', 'anuncio__img');
     img.alt = '';
-    img.width = 72; img.height = 76;
+    img.width = 88; img.height = 96;
     img.onerror = function () { img.onerror = null; img.src = DEFAULT_IMG; };
     img.src = p.image.replace(/^(assets\/.*\/)([^/]+)\.(?:png|jpe?g)$/i, '$1_webp/$2-400.webp');
-    link.appendChild(img);
+    var top = el('span', 'anuncio__top');
+    top.appendChild(img);
 
     var text = el('span', 'anuncio__text');
     text.appendChild(el('span', 'anuncio__kicker', 'Nueva fragancia'));
     text.appendChild(el('span', 'anuncio__name', p.name));
     text.appendChild(el('span', 'anuncio__origin', p.origin));
-    link.appendChild(text);
+    top.appendChild(text);
+    link.appendChild(top);
+    link.appendChild(el('span', 'anuncio__cta', 'Ver fragancia'));
     card.appendChild(link);
 
     var close = el('button', 'anuncio__close');
