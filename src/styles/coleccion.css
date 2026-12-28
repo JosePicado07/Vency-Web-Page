@@ -260,16 +260,20 @@
   align-self: stretch;
   margin-inline: calc(-1 * var(--lado, 1.75rem));
   height: clamp(200px, 48vw, 280px);
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  place-items: center;
   overflow: hidden;
+  background: var(--botanical-parchment); /* igual a la hoja: el multiply borra el blanco de las fotos contra este color */
   margin-bottom: 1rem;
   isolation: isolate; /* el multiply de la foto se mezcla solo dentro de este recuadro */
 }
 .fmt-modal__img {
   /* La caja mide lo que mide la foto, así las esquinas redondeadas son las suyas. */
   width: auto;
-  height: 100%;
-  max-width: calc(100% - 3.5rem);
-  margin: 0 auto;
+  height: auto;
+  max-height: 100%;
+  max-width: calc(100% - 7rem); /* deja libre el botón de cerrar */
   border-radius: 12px;
   object-fit: contain;
   display: block;
@@ -547,7 +551,7 @@
 
 /* === MOVIMIENTO — cambio de formato: estante de fotos, resaltado y botón === */
 .fmt-modal__img-wrap { touch-action: pan-y; }
-.fmt-modal__img-sale { position: absolute; inset: 0; margin: 0 auto; pointer-events: none; }
+.fmt-modal__img-sale { position: absolute; inset: 0; margin: auto; pointer-events: none; }
 .fmt-modal__img-badge { z-index: 1; }
 .fmt-modal__close { z-index: 2; }
 
