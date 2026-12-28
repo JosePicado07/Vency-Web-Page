@@ -542,9 +542,9 @@
     fmtName.textContent = frag.name || '';
     /* Etiquetas del admin (Nuevo / temporada), en una línea sobre el nombre. */
     var tg = _tags[frag.id] || {};
-    var liq = window.VencyPrecio.liq(frag.id);
+    var desc = window.VencyPrecio.desc(frag.id);
     var tagParts = [];
-    if (liq) tagParts.push('Liquidación −' + liq.pct + '%');
+    if (desc) tagParts.push(desc.nombre + ' −' + desc.pct + '%');
     if (tg.nuevo) tagParts.push('Nuevo');
     if (tg.temporada) tagParts.push({ verano: 'Verano', invierno: 'Invierno', todo: 'Todo el año' }[tg.temporada]);
     var tagLine = fmtName.parentNode.querySelector('.fmt-modal__tags');
@@ -608,8 +608,10 @@
     if (el100) el100.innerHTML = window.VencyPrecio.html(frag.id, '100ml', tier);
     var liqNota = document.getElementById('js-fmt-liq');
     if (liqNota) {
-      liqNota.textContent = liq ? 'Precio de liquidación hasta el ' + window.VencyPrecio.fecha(liq.hasta) + '.' : '';
-      liqNota.hidden = !liq;
+      liqNota.textContent = desc
+        ? (desc.codigo ? 'Precio con el código ' + desc.codigo : desc.nombre + ': precio') + ' hasta el ' + window.VencyPrecio.fecha(desc.hasta) + '.'
+        : '';
+      liqNota.hidden = !desc;
     }
     fmtOptions.querySelectorAll('input').forEach(function (r) { r.checked = false; });
     fmtOptions.querySelectorAll('.fmt-option').forEach(function (o) { o.classList.remove('is-selected'); });
@@ -1312,19 +1314,23 @@
     document.querySelectorAll('li.cat-entry[id]').forEach(function (li) {
       var tg = _tags[li.id] || {};
       var liq = window.VencyPrecio.liq(li.id);
+      var desc = window.VencyPrecio.desc(li.id);
+      // Un descuento en toda la tienda se anuncia una vez, arriba; en la tarjeta basta el precio.
+      var franja = desc && (desc.nombre === 'Liquidación' || desc.ids);
       var imgWrap = li.querySelector('.cat-entry__img-wrap');
       var info = li.querySelector('.cat-entry__info');
       if (!imgWrap || !info || li.querySelector('.cat-entry__tags, .cat-entry__season')) return;
-      // Liquidación y "Nuevo": franja sobre la foto. Precio rebajado y temporada: línea debajo del nombre.
-      if (liq || tg.nuevo) {
+      // Descuento y "Nuevo": franja sobre la foto. Precio rebajado y temporada: línea debajo del nombre.
+      if (franja || tg.nuevo) {
         var wrap = document.createElement('span');
         wrap.className = 'cat-entry__tags';
-        wrap.innerHTML = (liq ? '<span class="cat-entry__tag cat-entry__tag--liq">Liquidación −' + liq.pct + '%</span>' : '') +
+        wrap.innerHTML = (franja ? '<span class="cat-entry__tag cat-entry__tag--liq">' + escHtml(desc.nombre) + ' −' + desc.pct + '%</span>' : '') +
           (tg.nuevo ? '<span class="cat-entry__tag">Nuevo</span>' : '');
         imgWrap.appendChild(wrap);
       }
-      if (liq) {
-        li.classList.add('cat-entry--liq');
+      if (liq) li.classList.add('cat-entry--liq');
+      if (franja) li.classList.add('cat-entry--franja');
+      if (desc) {
         var precio = document.createElement('span');
         precio.className = 'cat-entry__precio';
         precio.innerHTML = 'Decant ' + window.VencyPrecio.html(li.id, 'decant', li.dataset.fragranceCat);
@@ -1338,6 +1344,20 @@
       }
     });
     pintarBotonLiq();
+    pintarCampanas();
+  }
+
+  /* Una línea por campaña vigente, bajo el título del catálogo. */
+  function pintarCampanas() {
+    var caja = document.querySelector('.js-cat-campanas');
+    if (!caja) return;
+    var donde = { todo: 'en toda la tienda', verano: 'en perfumes de verano', invierno: 'en perfumes de invierno' };
+    var P = window.VencyPrecio, lista = P.campanas().concat(P.codigo() || []);
+    caja.innerHTML = lista.map(function (c) {
+      return '<p class="cat-campana"><strong>' + escHtml(c.nombre) + '</strong> ' + c.pct + '% ' + donde[c.ambito] +
+        (c.codigo ? ' con el código ' + escHtml(c.codigo) : '') + ', hasta el ' + P.fecha(c.hasta) + '. No se suma a otros descuentos ni al set de 3.</p>';
+    }).join('');
+    caja.hidden = !lista.length;
   }
 
   /* ── Init ────────────────────────────────────────────── */

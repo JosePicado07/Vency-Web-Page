@@ -668,3 +668,22 @@
 @media (max-width: 767px) {
   .footer { padding-bottom: 5.75rem; }
 }
+
+/* ── Código de descuento ─────────────────────────────────── */
+.carrito__codigo { margin-top: 0.75rem; }
+.carrito__codigo-abrir {
+  background: none; border: 0; padding: 0; min-height: 44px; cursor: pointer;
+  font-family: 'Manrope', sans-serif; font-size: 0.8rem; color: var(--volcanic-ink);
+  text-decoration: underline; text-underline-offset: 3px;
+}
+.carrito__codigo-abrir[hidden], .carrito__codigo-form[hidden] { display: none; }
+.carrito__codigo-fila { display: flex; gap: 0.5rem; margin-top: 0.35rem; }
+.carrito__codigo-fila .carrito__tp-input { flex: 1; min-width: 0; text-transform: uppercase; }
+.carrito__codigo-btn {
+  border: 1px solid var(--volcanic-ink); background: none; color: var(--volcanic-ink); border-radius: 2px;
+  font-family: 'Manrope', sans-serif; font-size: 0.8rem; font-weight: 700; padding: 0 1.1rem; min-height: 44px; cursor: pointer;
+}
+.carrito__codigo-btn:disabled { opacity: 0.5; cursor: default; }
+.carrito__codigo-msg { font-family: 'Manrope', sans-serif; font-size: 0.8rem; line-height: 1.5; color: var(--volcanic-ink); margin: 0.5rem 0 0; }
+.carrito__codigo-msg:empty { display: none; }
+.carrito__codigo-msg--error { color: oklch(45% 0.18 25); }

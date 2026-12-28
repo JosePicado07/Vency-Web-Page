@@ -317,7 +317,7 @@
     /* hint — bundle nudge when partial */
     var trayHint = tray.querySelector('.js-tray-hint');
     if (trayHint) {
-      if (decantPartial() && !P.decants(selection).conLiq) {
+      if (decantPartial() && !P.decants(selection).conDesc) {
         var r = 3 - dCount;
         trayHint.textContent = 'Añadí ' + r + (r === 1 ? ' más' : ' más') + ' y armá el set' +
           (selection.every(function (s) { return tierOf(s) === tierOf(selection[0]); }) ? ' por ' + colones(setForType(tierOf(selection[0]))) : '');
@@ -330,19 +330,20 @@
     /* shipping nudge */
     if (trayShipNudge) {
       var _ct = cartTotal();
+      var _envio = _ct + P.ahorroCodigo(selection, bottles); // un código no quita el envío gratis
       var _isPickup = getSelectedDelivery() === 'local';
       if (_ct <= 0 || _isPickup) {
         trayShipNudge.hidden = true;
-      } else if (_ct >= FREE_SHIP_THRESHOLD) {
+      } else if (_envio >= FREE_SHIP_THRESHOLD) {
         trayShipNudge.textContent = 'Tu envío es gratis';
         trayShipNudge.hidden = false;
       } else {
-        trayShipNudge.innerHTML = 'Añadí <strong>' + colones(FREE_SHIP_THRESHOLD - _ct) + '</strong> más y el envío es gratis';
+        trayShipNudge.innerHTML = 'Añadí <strong>' + colones(FREE_SHIP_THRESHOLD - _envio) + '</strong> más y el envío es gratis';
         trayShipNudge.hidden = false;
       }
     }
 
-    if (trayShipNudge) trayShipNudge.style.setProperty('--avance', Math.min(1, cartTotal() / FREE_SHIP_THRESHOLD));
+    if (trayShipNudge) trayShipNudge.style.setProperty('--avance', Math.min(1, _envio / FREE_SHIP_THRESHOLD));
 
     /* order button — always points at the cart page now */
     if (orderBtn) {

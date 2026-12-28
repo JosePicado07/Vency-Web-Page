@@ -19,7 +19,7 @@
   <link rel="preload" href="/assets/fonts/manrope-400.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="styles/fonts.css">
   <link rel="stylesheet" href="styles/styles.css?v=81">
-  <link rel="stylesheet" href="styles/carrito.css?v=15">
+  <link rel="stylesheet" href="styles/carrito.css?v=16">
 </head>
 <body class="page-carrito">
 
@@ -102,6 +102,18 @@
           <span class="carrito__total-value" id="js-cart-total" aria-live="polite" aria-atomic="true">₡0</span>
         </div>
         <p class="carrito__set-nudge" id="js-cart-nudge" hidden></p>
+        <div class="carrito__codigo" id="js-codigo" hidden>
+          <button class="carrito__codigo-abrir" id="js-codigo-abrir" type="button" aria-expanded="false" aria-controls="js-codigo-form">¿Tenés un código de descuento?</button>
+          <form class="carrito__codigo-form" id="js-codigo-form" hidden>
+            <label class="carrito__tp-label" for="js-codigo-input">Código de descuento</label>
+            <div class="carrito__codigo-fila">
+              <input class="carrito__tp-input" id="js-codigo-input" type="text" maxlength="20" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-describedby="js-codigo-msg" required>
+              <button class="carrito__codigo-btn" type="submit">Aplicar</button>
+            </div>
+          </form>
+          <p class="carrito__codigo-msg" id="js-codigo-msg" role="status"></p>
+          <button class="carrito__codigo-abrir" id="js-codigo-quitar" type="button" hidden>Quitar código</button>
+        </div>
       </div>
 
       <div class="delivery-group" role="group" aria-label="Método de entrega">
@@ -261,11 +273,11 @@
   </div>
 
   <script src="scripts/search.js?v=54" defer></script>
-  <script src="scripts/cart-drawer.js?v=17" defer></script>
-  <script src="scripts/fragrance-data.js?v=65" defer></script>
+  <script src="scripts/cart-drawer.js?v=18" defer></script>
+  <script src="scripts/fragrance-data.js?v=66" defer></script>
   <script src="scripts/catalogo-data.js?v=53" defer></script>
   <script src="scripts/nav.js?v=59" defer></script>
-  <script src="scripts/carrito.js?v=26" defer></script>
+  <script src="scripts/carrito.js?v=27" defer></script>
 
   <script src="scripts/wa-float.js" defer></script>
 </body>

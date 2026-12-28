@@ -248,8 +248,8 @@
     total += _dec.total;
 
     var isComplete = _drem === 0;
-    // Con liquidación, tres decants pueden valer menos que el set: no se invita a completarlo.
-    if (decantCount > 0 && (isComplete || !_dec.conLiq)) {
+    // Con descuento, tres decants pueden valer menos que el set: no se invita a completarlo.
+    if (decantCount > 0 && (isComplete || !_dec.conDesc)) {
       var nudge = isComplete
         ? (_dsets > 1 ? _dsets + ' sets completos' : 'Set completo') + ' · ahorrás ₡' + formatPrice(_dec.ahorro)
         : 'Añadí ' + (3 - _drem) + ' más y armá ' + (_dsets > 0 ? 'otro' : 'el') + ' set' + (_dSingleType ? ' por ₡' + formatPrice(_setForType(_dKeys[0])) : '');

@@ -5,11 +5,12 @@
   var TOKEN_KEY     = 'vency_seller_token';
   var _P        = window.VENCY_PRICES;
   var P         = window.VencyPrecio;
-  /* Un perfume fijo que el admin editó se vende en la web con otro id: ahí está su liquidación. */
+  /* Un perfume fijo que el admin editó se vende en la web con otro id: ahí están sus descuentos. */
   var _webId    = {};
-  function liqDe(id)       { return P.liq(_webId[id] || id); }
-  function notaLiq(id)     { return P.nota(_webId[id] || id); }
-  function decantPrice(s)  { return P.rebajar(P.lista('decant', s.cat), liqDe(s.id)); }
+  function descDe(id)      { return P.desc(_webId[id] || id); }
+  function notaDesc(id)    { return P.nota(_webId[id] || id); }
+  function decantPrice(s)  { return P.rebajar(P.lista('decant', s.cat), descDe(s.id)); }
+  function bottlePrice(b)  { return P.rebajar(b.lista, descDe(b.id)); }
   var B30_PRICE     = _P.b30;
   var B100_PRICE    = _P.b100;
   var CAL_GREEN = 50000;   /* ₡1.5M / 30 days — good day */
@@ -344,7 +345,7 @@
   }
 
   function cartTotal() {
-    return decantTotal() + bottles.reduce(function (s, b) { return s + b.price; }, 0);
+    return decantTotal() + bottles.reduce(function (s, b) { return s + bottlePrice(b); }, 0);
   }
 
   function canRegister() { return selection.length > 0 || bottles.length > 0; }
@@ -353,18 +354,18 @@
     var items = [];
     if (selection.length === 3 && selection.every(function (s) { return (s.cat || 'vency') === (selection[0].cat || 'vency'); })) {
       var names = selection.map(function (s) {
-        return s.name + notaLiq(s.id) + (s.pct ? ' (' + s.pct + '%)' : '');
+        return s.name + notaDesc(s.id) + (s.pct ? ' (' + s.pct + '%)' : '');
       }).join(', ');
       items.push({ label: 'Set de 3 Decants (10 ml): ' + names, price: decantTotal() });
     } else {
       selection.forEach(function (s) {
         var c = s.pct ? ' \xb7 ' + concLabel(s.pct) + ' (' + s.pct + '%)' : '';
-        items.push({ label: s.name + ' \xb7 Decant 10 ml' + notaLiq(s.id) + c, price: decantPrice(s) });
+        items.push({ label: s.name + ' \xb7 Decant 10 ml' + notaDesc(s.id) + c, price: decantPrice(s) });
       });
     }
     bottles.forEach(function (b) {
       var c = b.pct ? ' \xb7 ' + concLabel(b.pct) + ' (' + b.pct + '%)' : '';
-      items.push({ label: b.name + ' \xb7 Frasco ' + (b.fmt === '30ml' ? '30 ml' : '100 ml') + notaLiq(b.id) + c, price: b.price });
+      items.push({ label: b.name + ' \xb7 Frasco ' + (b.fmt === '30ml' ? '30 ml' : '100 ml') + notaDesc(b.id) + c, price: bottlePrice(b) });
     });
     return items;
   }
@@ -1334,8 +1335,8 @@
     var idx = bottles.findIndex(function (b) { return b.id === id && b.fmt === fmt; });
     if (idx !== -1) { bottles.splice(idx, 1); }
     else {
-      var price = P.rebajar(priceOverride !== undefined ? priceOverride : _P.b30.vency, liqDe(id));
-      bottles.push({ id: id, name: name, fmt: fmt, price: price, invKey: ik, pct: defaultPct(id) });
+      var lista = priceOverride !== undefined ? priceOverride : _P.b30.vency;
+      bottles.push({ id: id, name: name, fmt: fmt, lista: lista, invKey: ik, pct: defaultPct(id) });
     }
     syncCart();
   }
@@ -1525,7 +1526,7 @@
       var hasInv = !!inventory[s.id];
       el.innerHTML =
         '<div class="panel-item__head">' +
-          '<span class="panel-item__name">' + escapeHtml_(s.name + notaLiq(s.id)) + '</span>' +
+          '<span class="panel-item__name">' + escapeHtml_(s.name + notaDesc(s.id)) + '</span>' +
           (!isSet ? '<span class="admin-panel__line-price">' + colones(decantPrice(s)) + '</span>' : '') +
         '</div>' +
         (hasInv ? concPickerHtml(s.pct, 'decant', idx) + oilCostHtml(s.pct, 10, 'decant', idx) : '');
@@ -1541,8 +1542,8 @@
       el.innerHTML =
         '<div class="panel-item__head">' +
           '<div><span class="panel-item__name">' + escapeHtml_(b.name) + '</span>' +
-          '<span class="panel-item__sub">Frasco ' + (b.fmt === '30ml' ? '30 ml' : '100 ml') + notaLiq(b.id) + '</span></div>' +
-          '<span class="admin-panel__line-price">' + colones(b.price) + '</span>' +
+          '<span class="panel-item__sub">Frasco ' + (b.fmt === '30ml' ? '30 ml' : '100 ml') + notaDesc(b.id) + '</span></div>' +
+          '<span class="admin-panel__line-price">' + colones(bottlePrice(b)) + '</span>' +
         '</div>' +
         (hasInv ? concPickerHtml(b.pct, 'bottle', idx) + oilCostHtml(b.pct, fmtMl, 'bottle', idx) : '');
       panelSummary.appendChild(el);
@@ -1631,9 +1632,30 @@
     });
   });
 
+  /* Código de descuento en la venta del local: se quita solo al registrar la venta. */
+  var ventaCodForm = document.getElementById('js-venta-codigo');
+  var ventaCodIn   = document.getElementById('js-venta-codigo-input');
+  var ventaCodMsg  = document.getElementById('js-venta-codigo-msg');
+  function quitarCodigoVenta() {
+    P.quitarCodigo();
+    ventaCodIn.value = '';
+    ventaCodMsg.textContent = '';
+  }
+  ventaCodForm.addEventListener('submit', function (e) {
+    e.preventDefault();
+    var cod = ventaCodIn.value.trim();
+    if (!cod) { quitarCodigoVenta(); syncCart(); syncPanelSummary(); return; }
+    P.refrescar(cod).then(function (r) {
+      ventaCodMsg.textContent = r === 'ok' ? 'C\u00F3digo ' + P.codigo().codigo + ' aplicado (' + P.codigo().pct + '%). No se suma a otros descuentos ni al set.'
+        : r === 'invalido' ? 'Ese c\u00F3digo no existe o no est\u00E1 vigente.' : 'Sin conexi\u00F3n: no se pudo revisar el c\u00F3digo.';
+      syncCart(); syncPanelSummary();
+    });
+  });
+
   function resetCart() {
     selection = []; bottles = [];
     noteEl.value = '';
+    quitarCodigoVenta();
     var efCheck = document.querySelector('input[name="pago"][value="Efectivo"]');
     if (efCheck) efCheck.checked = true;
     syncCart();
@@ -2158,6 +2180,127 @@
     return box;
   }
 
+  /* ── Campañas y códigos ── */
+  function setupCampanas() {
+    var caja = document.getElementById('js-campanas');
+    if (!caja) return;
+    var AMBITO = { todo: 'Toda la tienda', verano: 'Perfumes de verano', invierno: 'Perfumes de invierno' };
+    var campanas = null, editando = null;
+    var form = document.getElementById('js-camp-form'), lista = document.getElementById('js-camp-lista');
+    var f = form.elements, titulo = document.getElementById('js-camp-titulo');
+    var cancelar = document.getElementById('js-camp-cancelar'), error = document.getElementById('js-camp-error');
+
+    function hoy(n) { return new Date(Date.now() - 6 * 3600000 + (n || 0) * 86400000).toISOString().slice(0, 10); }
+    function mas(iso, n) { return new Date(Date.parse(iso) + n * 86400000).toISOString().slice(0, 10); }
+    /* n-ésimo día de la semana del mes (0 = domingo). */
+    function nEsimo(a, mes, dia, n) {
+      var d = new Date(Date.UTC(a, mes - 1, 1));
+      return new Date(Date.UTC(a, mes - 1, 1 + (dia - d.getUTCDay() + 7) % 7 + (n - 1) * 7)).toISOString().slice(0, 10);
+    }
+    /* Fechas comerciales de Costa Rica: [nombre, primer día, último día] de un año. */
+    var FECHAS = [
+      ['San Valent\u00EDn', function (a) { return [a + '-02-01', a + '-02-14']; }],
+      ['D\u00EDa del Padre', function (a) { var d = nEsimo(a, 6, 0, 3); return [mas(d, -13), d]; }],
+      ['D\u00EDa de la Madre', function (a) { return [a + '-08-02', a + '-08-15']; }],
+      ['Black Friday', function (a) { var d = mas(nEsimo(a, 11, 4, 4), 1); return [d, mas(d, 3)]; }],
+      ['Navidad', function (a) { return [a + '-12-01', a + '-12-24']; }]
+    ];
+    var chips = document.getElementById('js-camp-fechas');
+    FECHAS.forEach(function (x) {
+      var b = el('button', 'sol-btn sol-btn--edit', x[0]); b.type = 'button';
+      b.addEventListener('click', function () {
+        var a = +hoy().slice(0, 4), r = x[1](a);
+        if (r[1] < hoy()) r = x[1](a + 1);
+        f.nombre.value = x[0];
+        f.desde.value = r[0] < hoy() ? hoy() : r[0];
+        f.hasta.value = r[1];
+      });
+      chips.appendChild(b);
+    });
+
+    function estado(c) { return c.hasta < hoy() ? 'Terminada' : c.desde > hoy() ? 'Programada' : 'Activa'; }
+    function corta(iso) { return new Date(iso + 'T12:00:00').toLocaleDateString('es-CR', { day: 'numeric', month: 'short', year: 'numeric' }); }
+
+    function limpiar() {
+      editando = null; form.reset(); error.textContent = '';
+      f.desde.value = hoy(); f.hasta.value = hoy(14);
+      titulo.textContent = 'Nueva campa\u00F1a'; cancelar.hidden = true;
+    }
+    cancelar.addEventListener('click', limpiar);
+
+    function pintar() {
+      lista.innerHTML = '';
+      if (!campanas.length) { lista.appendChild(el('p', 'sol-sec__hint', 'Todav\u00EDa no hay campa\u00F1as.')); return; }
+      var orden = { Activa: 0, Programada: 1, Terminada: 2 };
+      campanas.slice().sort(function (a, b) { return orden[estado(a)] - orden[estado(b)] || (a.desde < b.desde ? -1 : 1); }).forEach(function (c) {
+        var fila = el('div', 'sol-camp__item'), est = estado(c);
+        var top = el('div', 'sol-camp__top');
+        top.appendChild(el('strong', null, c.nombre + ' \u2212' + c.pct + '%'));
+        top.appendChild(el('span', 'sol-chip sol-chip--' + (est === 'Activa' ? 'ok' : est === 'Programada' ? 'season' : 'empty'), est));
+        fila.appendChild(top);
+        fila.appendChild(el('span', 'sol-camp__datos', AMBITO[c.ambito] + ' \u00B7 ' + corta(c.desde) + ' al ' + corta(c.hasta)));
+        fila.appendChild(el('span', 'sol-camp__datos', c.codigo ? 'Con el c\u00F3digo ' + c.codigo : 'Se aplica sola, sin c\u00F3digo'));
+        var acc = el('div', 'sol-camp__acc');
+        function boton(t, cls, fn) { var b = el('button', 'sol-btn ' + cls, t); b.type = 'button'; b.addEventListener('click', fn); acc.appendChild(b); }
+        boton('Editar', 'sol-btn--edit', function () {
+          limpiar(); editando = c.id;
+          ['nombre', 'pct', 'desde', 'hasta', 'ambito', 'codigo'].forEach(function (k) { f[k].value = c[k]; });
+          titulo.textContent = 'Editar ' + c.nombre; cancelar.hidden = false;
+          form.scrollIntoView({ block: 'center' }); f.nombre.focus({ preventScroll: true });
+        });
+        if (c.codigo && est !== 'Terminada') boton('Copiar enlace', 'sol-btn--edit', function () {
+          var url = location.origin + '/catalogo?codigo=' + c.codigo;
+          navigator.clipboard.writeText(url).then(function () { showToast('Enlace copiado: el c\u00F3digo queda puesto al abrirlo'); })
+            .catch(function () { window.prompt('Copie este enlace:', url); });
+        });
+        boton('Borrar', 'sol-btn--delete', function () {
+          if (!window.confirm('\u00BFBorrar la campa\u00F1a ' + c.nombre + '? Los precios vuelven a lo normal de inmediato.')) return;
+          enviar({ accion: 'borrar', id: c.id }, 'Campa\u00F1a borrada');
+        });
+        fila.appendChild(acc);
+        lista.appendChild(fila);
+      });
+    }
+
+    function enviar(datos, msg) {
+      datos.tok = token;
+      return fetch('/api/campanas', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(datos)
+      }).then(function (r) { if (!r.ok) throw r; return r.json(); })
+        .then(function (d) {
+          campanas = d.campanas; pintar();
+          if (msg) { limpiar(); showToast(msg); P.refrescar(); }
+        });
+    }
+    function fallo(r) { showToast(adminErrorMsg(r), true); }
+
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      error.textContent = '';
+      var c = { nombre: f.nombre.value.trim(), pct: +f.pct.value, desde: f.desde.value, hasta: f.hasta.value, ambito: f.ambito.value, codigo: f.codigo.value.trim().toUpperCase() };
+      if (editando) c.id = editando;
+      var dias = (Date.parse(c.hasta) - Date.parse(c.desde)) / 86400000;
+      error.textContent = !c.nombre ? 'Falta el nombre.'
+        : !(dias >= 0) ? 'El \u00FAltimo d\u00EDa debe ser igual o posterior al primero.'
+        : dias > 90 ? 'Una campa\u00F1a dura 90 d\u00EDas como m\u00E1ximo.'
+        : c.hasta < hoy() ? 'El \u00FAltimo d\u00EDa ya pas\u00F3.'
+        : c.codigo && !/^[A-Z0-9]{4,20}$/.test(c.codigo) ? 'El c\u00F3digo lleva de 4 a 20 letras o n\u00FAmeros, sin espacios ni tildes.' : '';
+      if (error.textContent) return;
+      var btn = form.querySelector('[type=submit]'); btn.disabled = true;
+      enviar({ accion: 'guardar', campana: c }, c.desde > hoy() ? 'Campa\u00F1a programada' : 'Campa\u00F1a activa')
+        .catch(function (r) {
+          if (r && r.status === 409) error.textContent = 'Ya hay otra campa\u00F1a con ese c\u00F3digo en esas fechas.';
+          else fallo(r);
+        }).then(function () { btn.disabled = false; });
+    });
+
+    limpiar();
+    caja.addEventListener('toggle', function () { if (caja.open && !campanas) enviar({ accion: 'listar' }).catch(fallo); });
+  }
+  setupCampanas();
+
   // Liquidación: descuento hasta una fecha. Nada cambia en la tienda hasta tocar el botón.
   function buildLiquidacion(item, onChange) {
     var sec = el('section', 'sol-sec');
@@ -2221,7 +2364,7 @@
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(datos)
       }).then(function (r) { if (!r.ok) throw r; return r.json(); })
-        .then(function (d) { P.usar(d.items); showToast(msg); onChange(); })
+        .then(function (d) { P.usar({ liq: d.items }); showToast(msg); onChange(); })
         .catch(function (r) { sw.checked = !!P.liq(item.id); showToast(adminErrorMsg(r), true); })
         .then(function () { sw.disabled = false; paint(); });
     }
