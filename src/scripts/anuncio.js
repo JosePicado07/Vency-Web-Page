@@ -1,9 +1,10 @@
 /**
- * Anuncio de fragancia nueva (inicio y catálogo): una tarjeta con la foto al
- * centro, que no oscurece ni bloquea la página y no pide foco.
+ * Anuncio de fragancia nueva (inicio y catálogo): la foto del perfume en una
+ * tarjeta al centro, con la página difuminada detrás. Se cierra con la X, tocando
+ * fuera, con Escape o con el gesto de atrás de Android.
  *
  * El admin elige el perfume con "Anunciar en la tienda"; aquí se muestra una
- * vez por visitante y por perfume. Foto y nombre salen del catálogo, así
+ * vez por visitante y por perfume. Foto, nombre y notas salen del catálogo, así
  * que un cambio en la ficha se refleja solo. No aparece si el perfume está
  * agotado, archivado o eliminado.
  *
@@ -18,6 +19,7 @@
   var DEFAULT_IMG = 'assets/images/default-bottle.jpg';
   var testId = new URLSearchParams(location.search).get('anuncio');
 
+  if (!window.HTMLDialogElement) return;
   // Quien llega con enlace directo a un perfume ya va a ver su ficha.
   if (!testId && location.hash) return;
 
@@ -48,12 +50,20 @@
 
   function key(brand, name) { return (brand || '').trim().toLowerCase() + '|' + (name || '').trim().toLowerCase(); }
 
+  // "Notas. Frase": en la ficha las notas son lo que va antes del primer punto.
+  function onlyNotes(text) { return String(text || '').split('. ')[0].replace(/\.$/, ''); }
+  function joinLabels(labels) {
+var l = (labels || []).map(function (n, i) { return i ? n.charAt(0).toLowerCase() + n.slice(1) : n; });
+    var last = l.pop() || '';
+    return l.length ? l.join(', ') + (/^h?i(?!e)/i.test(last) ? ' e ' : ' y ') + last : last;
+  }
+
   function fromKv(e) {
     var own = e.badge ? e.badge === 'creacion-propia' : (e.cat === 'creacion-propia' || e.cat === 'original-blend');
-    var label = own ? 'Creación propia' : (e.badge === 'inspirado-en' ? 'Inspirado en' : 'Inspiración');
+    var label = e.badge === 'inspirado-en' ? 'Inspirado en' : 'Inspiración';
     return {
-      id: e.id, name: e.name,
-      origin: label + (e.brand && !own ? ' · ' + e.brand : ''),
+      id: e.id, name: e.name, notes: onlyNotes(e.notes),
+      origin: own ? '' : label + (e.brand ? ' · ' + e.brand : ''),
       image: e.imageId ? '/api/catalog-image/' + e.imageId : DEFAULT_IMG
     };
   }
@@ -64,8 +74,8 @@
     if (own) {
       var icon = own.category === 'icon-series' && own.inspiration;
       return {
-        id: id, name: icon ? own.inspiration.name : own.name,
-        origin: icon ? 'Inspiración · ' + own.inspiration.brand : 'Creación propia',
+        id: id, name: icon ? own.inspiration.name : own.name, notes: joinLabels(own.noteLabels),
+        origin: icon ? 'Inspiración · ' + own.inspiration.brand : '',
         image: own.image || DEFAULT_IMG, key: key(icon && own.inspiration.brand, icon ? own.inspiration.name : own.name),
         soldOut: !!own.soldOut
       };
@@ -75,7 +85,7 @@
     })[0];
     if (!item) return null;
     return {
-      id: id, name: item.name,
+      id: id, name: item.name, notes: onlyNotes(item.notes),
       origin: 'Inspiración · ' + item.brand,
       image: item.image || DEFAULT_IMG, key: key(item.brand, item.name), soldOut: !!item.soldOut
     };
@@ -134,13 +144,20 @@
     } catch (e) { return false; }
   }
 
+  // No interrumpe si la persona ya abrió el menú, la búsqueda, el carrito, el quiz o una ficha.
+  function busy() {
+    return !!document.querySelector('.nav.is-open, [role="dialog"].is-open, [class*="overlay"].is-open');
+  }
+
   function show(p) {
-    var card = el('aside', 'anuncio is-out');
-    card.setAttribute('aria-label', 'Nueva fragancia');
+    var d = el('dialog', 'anuncio');
+    d.setAttribute('aria-labelledby', 'anuncio-name');
+    d.tabIndex = -1;
 
     function dismiss() {
-      card.classList.add('is-out');
-      setTimeout(function () { card.remove(); }, 300);
+      if (d.classList.contains('is-out')) return;
+      d.classList.add('is-out');
+      setTimeout(function () { d.close(); }, 220);
     }
 
     var link = el('a', 'anuncio__link');
@@ -151,7 +168,7 @@
       var see = li && li.querySelector('.cat-entry__see');
       if (!see) return;
       e.preventDefault();
-      dismiss();
+      d.close();
       see.click();
     });
 
@@ -160,28 +177,33 @@
     img.onerror = function () { img.onerror = null; img.src = DEFAULT_IMG; };
     img.onload = function () { img.classList.toggle('anuncio__img--bottle', isCutout(img)); };
     img.src = p.image.replace(/^(assets\/.*\/)([^/]+)\.(?:png|jpe?g)$/i, '$1_webp/$2-800.webp');
-    var photo = el('span', 'anuncio__photo');
-    photo.appendChild(img);
-    link.appendChild(photo);
+    link.appendChild(img);
 
     var text = el('span', 'anuncio__text');
     text.appendChild(el('span', 'anuncio__kicker', 'Nueva fragancia'));
-    text.appendChild(el('span', 'anuncio__name', p.name));
-    text.appendChild(el('span', 'anuncio__origin', p.origin));
-    text.appendChild(el('span', 'anuncio__cta', 'Ver fragancia'));
+    var name = el('span', 'anuncio__name' + (p.name.length > 22 ? ' anuncio__name--long' : ''), p.name);
+    name.id = 'anuncio-name';
+    text.appendChild(name);
+    if (p.origin) text.appendChild(el('span', 'anuncio__origin', p.origin));
+    if (p.notes) text.appendChild(el('span', 'anuncio__notes', p.notes));
+    text.appendChild(el('span', 'anuncio__cta', 'Descubrir'));
     link.appendChild(text);
-    card.appendChild(link);
+    d.appendChild(link);
 
     var close = el('button', 'anuncio__close');
     close.type = 'button';
     close.setAttribute('aria-label', 'Cerrar anuncio');
-    close.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>';
+    close.innerHTML = '<span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></span>';
     close.addEventListener('click', dismiss);
-    card.appendChild(close);
+    d.appendChild(close);
 
-    document.body.appendChild(card);
-    card.getBoundingClientRect(); // fija el estado inicial para que la entrada se anime
-    card.classList.remove('is-out');
+    // El fondo difuminado es parte del <dialog>: un toque ahí llega con el propio <dialog> como destino.
+    d.addEventListener('click', function (e) { if (e.target === d) dismiss(); });
+    d.addEventListener('close', function () { d.remove(); });
+
+    document.body.appendChild(d);
+    d.showModal();
+    d.focus({ preventScroll: true }); // en la tarjeta, sin resaltar un botón
   }
 
   function start() {
@@ -193,6 +215,7 @@
         // Un perfume fijo editado después cambia de id: cuenta como visto con cualquiera de los dos.
         if (!testId && seenList().indexOf(p.id) !== -1) return;
         return Promise.all([loadStyles(), wait]).then(function () {
+          if (!testId && busy()) return;
           show(p);
           if (!testId) markSeen(p.id === a.id ? [p.id] : [p.id, a.id]);
         });

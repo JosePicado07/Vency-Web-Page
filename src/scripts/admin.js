@@ -2212,7 +2212,7 @@
     var an = el('input', 'sol-show-archived-toggle'); an.type = 'checkbox'; an.setAttribute('role', 'switch');
     anWrap.appendChild(an); anWrap.appendChild(el('span', null, 'Anunciar en la tienda'));
     sec1.appendChild(anWrap);
-    var anHint = el('div', 'sol-sec__hint', 'Tarjeta pequeña en la tienda, una vez por visitante. Solo se anuncia un perfume a la vez. ');
+    var anHint = el('div', 'sol-sec__hint', 'Aparece al centro de la tienda, una vez por visitante. Solo se anuncia un perfume a la vez. ');
     var anSee = el('a', null, 'Ver cómo queda');
     anSee.href = '/?anuncio=' + encodeURIComponent(item.id); anSee.target = '_blank'; anSee.rel = 'noopener';
     anHint.appendChild(anSee);
