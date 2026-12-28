@@ -198,6 +198,7 @@
       fmtOverlay.addEventListener('touchstart', function (e) {
         if (e.touches.length !== 1) return;
         clearTimeout(resetT);
+        if (_viaje) _viaje.terminar();
         inSheet = !!e.target.closest('.fmt-modal');
         sx = e.touches[0].clientX; sy = e.touches[0].clientY;
         dy = 0; ly = 0; lt = e.timeStamp; vy = 0;
@@ -236,7 +237,7 @@
             fmtOverlay.style.transition = 'opacity ' + ms + 'ms ease-out';
             fmtModal.style.transform = 'translateY(100%)';
             fmtOverlay.style.opacity = '0';
-            closeFmtModal();
+            closeFmtModal(false, true); /* la hoja se lleva la foto con el dedo */
             resetT = setTimeout(reset, ms + 150);
           } else { reset(); } /* vuelve con la transición normal de la hoja */
           return;
@@ -252,9 +253,95 @@
     })();
   }
 
-  function openFmtModal(frag) {
+  /* ── La foto viaja de la tarjeta a la ficha y vuelve ──────────────
+     Una copia vuela por encima (solo transform); la foto de la tarjeta queda
+     vacía mientras la ficha está abierta, como si fuera el mismo objeto. */
+  var _sinMovimiento = window.matchMedia('(prefers-reduced-motion: reduce)');
+  var _origenImg = null; /* foto de la tarjeta de donde salió */
+  var _viaje = null;     /* { terminar } mientras hay una copia en el aire */
+
+  /* Rectángulo de la foto ya pintada (object-fit: contain + padding). */
+  function rectFoto(img) {
+    var r = img.getBoundingClientRect(), cs = getComputedStyle(img);
+    var pl = parseFloat(cs.paddingLeft), pt = parseFloat(cs.paddingTop);
+    var w = r.width - pl - parseFloat(cs.paddingRight), h = r.height - pt - parseFloat(cs.paddingBottom);
+    var esc = Math.min(w / img.naturalWidth, h / img.naturalHeight);
+    var fw = img.naturalWidth * esc, fh = img.naturalHeight * esc;
+    return { left: r.left + pl + (w - fw) / 2, top: r.top + pt + (h - fh) / 2, width: fw, height: fh };
+  }
+  function enPantalla(r) {
+    return r.width > 0 && r.top + r.height > 0 && r.top < innerHeight && r.left + r.width > 0 && r.left < innerWidth;
+  }
+  function mostrarOrigen() {
+    if (_origenImg) _origenImg.style.visibility = '';
+    _origenImg = null;
+  }
+  function viajar(src, desde, hasta, ms, alTerminar) {
+    var c = document.createElement('div');
+    c.className = 'fmt-viaje';
+    c.setAttribute('aria-hidden', 'true');
+    c.style.cssText = 'left:' + hasta.left + 'px;top:' + hasta.top + 'px;width:' + hasta.width + 'px;height:' + hasta.height + 'px';
+    var im = document.createElement('img');
+    im.src = src; im.alt = '';
+    c.appendChild(im);
+    document.body.appendChild(c);
+    var hecho = false;
+    var v = { terminar: function () {
+      if (hecho) return;
+      hecho = true;
+      if (_viaje === v) _viaje = null;
+      alTerminar();
+      c.remove();
+    } };
+    _viaje = v;
+    var a = c.animate([
+      { transform: 'translate(' + (desde.left - hasta.left) + 'px,' + (desde.top - hasta.top) + 'px) scale(' + (desde.width / hasta.width) + ')' },
+      { transform: 'none' }
+    ], { duration: ms, easing: 'cubic-bezier(0.16, 1, 0.3, 1)', fill: 'both' });
+    a.onfinish = v.terminar;
+    setTimeout(v.terminar, ms + 200); /* respaldo: la foto real nunca queda oculta */
+  }
+  function viajeDeIda(img) {
+    if (!img || _sinMovimiento.matches || !img.animate || !img.complete || !img.naturalWidth || !fmtImg.naturalWidth) return;
+    var desde = rectFoto(img);
+    if (!enPantalla(desde)) return;
+    /* Mide dónde va a quedar la foto con la hoja ya quieta y la devuelve a su punto de partida. */
+    fmtModal.style.transition = 'none'; fmtModal.style.transform = 'none';
+    fmtModal.scrollTop = 0;
+    var hasta = rectFoto(fmtImg);
+    fmtModal.style.transform = '';
+    void fmtModal.offsetHeight;
+    fmtModal.style.transition = '';
+    if (!hasta.width) return;
+    _origenImg = img;
+    img.style.visibility = 'hidden';
+    fmtImg.style.visibility = 'hidden';
+    fmtModal.classList.add('is-llegando');
+    viajar(img.currentSrc || img.src, desde, hasta, 440, function () {
+      fmtImg.style.visibility = '';
+      fmtModal.classList.remove('is-llegando');
+    });
+  }
+  /* Devuelve true si la foto vuelve volando; si no, la tarjeta la recupera de una vez. */
+  function viajeDeVuelta() {
+    var img = _origenImg;
+    if (!img || _sinMovimiento.matches || !img.isConnected || !fmtImg.naturalWidth) return false;
+    if (fmtOptions.querySelector('input:checked')) return false; /* ya muestra la foto del formato, no la del perfume */
+    var desde = rectFoto(fmtImg), hasta = rectFoto(img);
+    if (!enPantalla(desde) || !enPantalla(hasta)) return false;
+    fmtImg.style.visibility = 'hidden';
+    viajar(img.currentSrc || img.src, desde, hasta, 380, function () {
+      fmtImg.style.visibility = '';
+      if (_origenImg === img) mostrarOrigen(); else img.style.visibility = '';
+    });
+    return true;
+  }
+
+  function openFmtModal(frag, origenImg) {
     if (!fmtOverlay || !fmtModal || !fmtImg || !fmtName || !fmtOptions) return;
     /* Cancel any in-flight timers / upgrade from a previous open. */
+    if (_viaje) _viaje.terminar();
+    mostrarOrigen();
     clearTimeout(_fmtImgTimer);
     if (_fmtTransitionHandler) {
       fmtImg.removeEventListener('transitionend', _fmtTransitionHandler);
@@ -356,6 +443,7 @@
     fmtConfirm.textContent = 'Elegí un formato';
     _fmtTrigger = document.activeElement;
     fmtModal.style.transition = ''; fmtModal.style.transform = ''; fmtOverlay.style.transition = ''; fmtOverlay.style.opacity = ''; /* limpia restos de un arrastre previo */
+    viajeDeIda(origenImg);
     fmtOverlay.classList.add('is-open');
     /* El gesto/botón "atrás" del celular cierra el modal en vez de salir de la página. */
     if (!_fmtHist) { history.pushState({ vencyFmt: 1 }, ''); _fmtHist = true; }
@@ -364,8 +452,10 @@
 
   var _fmtHist = false;
   /* fromPop === true: cierre disparado por "atrás" (la entrada de historial ya se quitó). */
-  function closeFmtModal(fromPop) {
+  function closeFmtModal(fromPop, sinViaje) {
     if (!fmtOverlay) return;
+    if (_viaje) _viaje.terminar();
+    if (sinViaje || !viajeDeVuelta()) mostrarOrigen();
     if (_upgradeImg) { _upgradeImg.onload = _upgradeImg.onerror = null; _upgradeImg = null; }
     fmtOverlay.classList.remove('is-open');
     fmtFrag = null;
@@ -1133,7 +1223,7 @@
         phrase:   card.dataset.fragrancePhrase || '',
         gender:   card.dataset.gender || null,
         vencyCat: card.dataset.cat || null
-      });
+      }, e.isTrusted ? btn.querySelector('.cat-entry__img') : null); /* abierta por enlace (#id): la página aún se está moviendo */
     }
   });
 

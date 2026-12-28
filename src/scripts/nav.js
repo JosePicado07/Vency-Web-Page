@@ -5,6 +5,9 @@
 (function () {
   'use strict';
 
+  /* Safari en iPhone solo aplica :active (respuesta al toque) si la página escucha toques. */
+  document.addEventListener('touchstart', function () {}, { passive: true });
+
   var nav    = document.querySelector('.nav');
   var toggle = document.querySelector('.nav__toggle');
   if (!toggle || !nav) return;

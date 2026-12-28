@@ -71,6 +71,65 @@
     if (_openTrigger) { _openTrigger.focus(); _openTrigger = null; }
   }
 
+  /* Deslizar hacia la derecha cierra el carrito: sigue el dedo y, si no llega, vuelve a su lugar. */
+  (function () {
+    var sx = 0, sy = 0, dx = 0, lx = 0, lt = 0, vx = 0, raf = 0, resetT = 0;
+    var activo = false, decided = false, drag = false;
+    var sinMovimiento = window.matchMedia('(prefers-reduced-motion: reduce)');
+    function reset() {
+      clearTimeout(resetT); cancelAnimationFrame(raf); raf = 0;
+      drawer.style.transition = ''; drawer.style.transform = '';
+      overlay.style.transition = ''; overlay.style.opacity = '';
+    }
+    function paint() {
+      raf = 0;
+      var x = Math.max(0, dx);
+      drawer.style.transform = 'translateX(' + x + 'px)';
+      overlay.style.opacity = String(1 - Math.min(1, x / drawer.offsetWidth));
+    }
+    drawer.addEventListener('touchstart', function (e) {
+      var t = e.touches[0];
+      /* El borde izquierdo es del gesto "atrás" del teléfono; la fila de sugerencias se desliza sola. */
+      activo = e.touches.length === 1 && !sinMovimiento.matches && t.clientX > 24 &&
+        drawer.classList.contains('is-open') && !e.target.closest('.cart-drawer__upsell-items');
+      if (!activo) { if (drag) { drag = false; reset(); } return; }
+      reset();
+      sx = t.clientX; sy = t.clientY; dx = 0; lx = 0; vx = 0; lt = e.timeStamp;
+      decided = false; drag = false;
+    }, { passive: true });
+    drawer.addEventListener('touchmove', function (e) {
+      if (!activo) return;
+      dx = e.touches[0].clientX - sx;
+      var dy = e.touches[0].clientY - sy;
+      if (!decided) {
+        if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+        decided = true;
+        drag = dx > 0 && Math.abs(dx) > Math.abs(dy);
+        if (drag) { drawer.style.transition = 'none'; overlay.style.transition = 'none'; }
+      }
+      if (!drag) return;
+      var dt = e.timeStamp - lt;
+      if (dt > 0) { vx = 0.6 * ((dx - lx) / dt) + 0.4 * vx; lx = dx; lt = e.timeStamp; } /* px/ms, suavizada */
+      if (e.cancelable) e.preventDefault();
+      if (!raf) raf = requestAnimationFrame(paint);
+    }, { passive: false });
+    drawer.addEventListener('touchend', function () {
+      if (!drag) return;
+      drag = false;
+      cancelAnimationFrame(raf); raf = 0;
+      if (dx > drawer.offsetWidth * 0.35 || (vx > 0.3 && dx > 24)) {
+        var ms = Math.round(Math.min(260, Math.max(140, (drawer.offsetWidth - dx) / Math.max(vx, 1.2))));
+        drawer.style.transition = 'transform ' + ms + 'ms ease-out';
+        overlay.style.transition = 'opacity ' + ms + 'ms ease-out';
+        drawer.style.transform = 'translateX(100%)';
+        overlay.style.opacity = '0';
+        closeCart();
+        resetT = setTimeout(reset, ms + 60);
+      } else { reset(); }
+    }, { passive: true });
+    drawer.addEventListener('touchcancel', function () { if (drag) { drag = false; reset(); } }, { passive: true });
+  })();
+
   close.addEventListener('click', closeCart);
   overlay.addEventListener('click', closeCart);
   document.addEventListener('keydown', function (e) {

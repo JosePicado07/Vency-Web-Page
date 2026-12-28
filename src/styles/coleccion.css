@@ -508,3 +508,32 @@
 @media (prefers-reduced-motion: reduce) {
   .fmt-overlay, .fmt-modal { transition-duration: 0.01ms !important; }
 }
+
+/* === MOVIMIENTO — la foto viaja de la tarjeta a la ficha (viajar() en catalogo.js) === */
+.fmt-viaje {
+  position: fixed;
+  z-index: 710; /* sobre .fmt-overlay */
+  pointer-events: none;
+  transform-origin: 0 0;
+  will-change: transform;
+  isolation: isolate;
+  background: color-mix(in oklch, var(--atelier-stone) 28%, var(--botanical-parchment)); /* igual a .fmt-modal__img-wrap */
+}
+/* La franja "Inspiración" aparece cuando la foto ya llegó. */
+.fmt-modal__img-badge { transition: opacity 0.2s ease-out; }
+.fmt-modal.is-llegando .fmt-modal__img-badge { opacity: 0; transition: none; }
+.fmt-viaje img { display: block; width: 100%; height: 100%; object-fit: contain; mix-blend-mode: multiply; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .cat-entry__card {
+    transition:
+      border-color     0.25s var(--ease-expo),
+      background-color 0.25s var(--ease-expo),
+      transform        0.4s var(--ease-expo);
+  }
+  .cat-entry__card:active { transform: scale(0.97); transition-duration: 100ms; }
+  .fmt-modal__close { transition: color 0.18s var(--ease-expo), background 0.18s var(--ease-expo), transform 0.35s var(--ease-expo); }
+  .fmt-modal__close:active { transform: scale(0.88); transition-duration: 80ms; }
+  .fmt-modal__confirm { transition: background 0.18s var(--ease-expo), color 0.18s var(--ease-expo), transform 0.35s var(--ease-expo); }
+  .fmt-modal__confirm:active:not(:disabled) { transform: scale(0.98); transition-duration: 80ms; }
+}
