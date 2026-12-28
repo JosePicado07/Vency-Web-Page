@@ -93,6 +93,16 @@ test('el monto se calcula en el servidor (ignora precios del navegador): product
   ({ data } = await newOrder([{ id: 'absolu-authority', format: 'decant', quantity: 3 }], 'local'));
   assert.equal(data.amount, 14900);
 
+  // decant suelto: diseñador ₡5 000, nicho ₡6 000; todo frasco de 100 ml ₡26 900
+  for (const [id, format, amount] of [
+    ['ariana-grande-cloud', 'decant', 5000],
+    ['absolu-authority', 'decant', 6000],
+    ['ariana-grande-cloud', '100ml', 26900],
+  ]) {
+    ({ data } = await newOrder([{ id, format, quantity: 1 }], 'local'));
+    assert.equal(data.amount, amount);
+  }
+
   // sobre ₡30 000 → envío gratis
   ({ data } = await newOrder([{ id: 'absolu-authority', format: '100ml', quantity: 2 }]));
   assert.equal(data.amount, 53800);

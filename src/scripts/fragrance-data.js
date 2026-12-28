@@ -609,10 +609,10 @@
 
   /* ── Single source of truth for all prices & shipping ── */
   root.VENCY_PRICES = {
-    decant: { vency: 6000, disenador: 6000, nicho: 6000, 'ultra-nicho': 6000 },
+    decant: { vency: 6000, disenador: 5000, nicho: 6000, 'ultra-nicho': 6000 },
     set3:   { vency: 14900, disenador: 12900, nicho: 14900, 'ultra-nicho': 14900 },
     b30:    { vency: 14900, disenador: 12900, nicho: 14900, 'ultra-nicho': 14900 },
-    b100:   { vency: 26900, disenador: 23900, nicho: 26900, 'ultra-nicho': 26900 },
+    b100:   { vency: 26900, disenador: 26900, nicho: 26900, 'ultra-nicho': 26900 },
     shipping:    2500,
     freeShipping: 30000,
   };
@@ -650,6 +650,26 @@
     '100ml-disenador-hombre': 'assets/images/formats/frasco-100ml-disenador-hombre.webp?v=3'
   };
 
+  /* El carrito guarda el precio de cada frasco. Si los precios cambiaron desde
+   * que se guardó, lo pone al día: el servidor cobra siempre el precio actual.
+   * Un pedido ya enviado por WhatsApp (pending, 24 h) conserva el suyo. */
+  (function actualizarPreciosGuardados() {
+    try {
+      var cart = JSON.parse(localStorage.getItem('vency_cart_v1'));
+      if (!cart || !Array.isArray(cart.bottles)) return;
+      if (cart.pending && Date.now() - (cart.pending.sentAt || 0) < 24 * 60 * 60 * 1000) return;
+      var cambio = false;
+      cart.bottles.forEach(function (b) {
+        var tbl = root.VENCY_PRICES[b.fmt === '30ml' ? 'b30' : 'b100'];
+        var vigente = Object.keys(tbl).some(function (t) { return tbl[t] === b.price; });
+        if (vigente) return;
+        b.price = tbl[b.type] || tbl.vency;
+        cambio = true;
+      });
+      if (cambio) localStorage.setItem('vency_cart_v1', JSON.stringify(cart));
+    } catch (e) { /* carrito dañado o sin almacenamiento */ }
+  })();
+
   root.VencyCart = {
     KEY: 'vency_cart_v1',
     PRICE: { '30ml': root.VENCY_PRICES.b30.vency, '100ml': root.VENCY_PRICES.b100.vency },
@@ -669,7 +689,7 @@
           else {
             /* Precio según el nivel de la fragancia (el mismo que muestra el selector y cobra el servidor). */
             var tbl = root.VENCY_PRICES[fmt === '30ml' ? 'b30' : 'b100'];
-            cart.bottles.push({ id: frag.id, name: frag.name, fmt: fmt, price: tbl[frag.cat] || this.PRICE[fmt], qty: 1 });
+            cart.bottles.push({ id: frag.id, name: frag.name, type: frag.cat || 'vency', fmt: fmt, price: tbl[frag.cat] || this.PRICE[fmt], qty: 1 });
           }
         }
         localStorage.setItem(this.KEY, JSON.stringify(cart));

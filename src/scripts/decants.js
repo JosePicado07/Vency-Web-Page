@@ -64,8 +64,10 @@
   var _P           = window.VENCY_PRICES;
   var BOTTLE_PRICE = { '30ml': _P.b30.vency, '100ml': _P.b100.vency };
   var BOTTLE_LABEL = { '30ml': '30 ml', '100ml': '100 ml' };
-  var SET_PRICE    = _P.set3.vency;
-  var DECANT_PRICE = _P.decant.vency;
+  /* Nivel de precio de un decant; mismo cálculo que carrito.js y el servidor. */
+  function tierOf(s)        { return s.type || s.cat || 'vency'; }
+  function priceForType(t)  { return _P.decant[t] || _P.decant.vency; }
+  function setForType(t)    { return _P.set3[t]   || _P.set3.vency; }
 
   var generateRef = window.generateRef;
   var colones     = window.fmtCRC;
@@ -126,11 +128,13 @@
   function decantComplete() { return selection.length === 3; }
   function decantPartial()  { return selection.length === 1 || selection.length === 2; }
   function bottlesTotal()   { return bottles.reduce(function (s, b) { return s + b.price * (b.qty || 1); }, 0); }
-  function setPrice() {
-    var allDesigner = selection.every(function (s) { return s.cat === 'disenador'; });
-    return allDesigner ? _P.set3.disenador : _P.set3.vency;
+  function decantCost() {
+    var groups = {};
+    selection.forEach(function (s) { var t = tierOf(s); groups[t] = (groups[t] || 0) + 1; });
+    return Object.keys(groups).reduce(function (sum, t) {
+      return sum + Math.floor(groups[t] / 3) * setForType(t) + (groups[t] % 3) * priceForType(t);
+    }, 0);
   }
-  function decantCost()     { return decantComplete() ? setPrice() : selection.length * DECANT_PRICE; }
   function cartTotal()      { return decantCost() + bottlesTotal(); }
   function canCheckout()    { return selection.length > 0 || bottles.length > 0; }
 
@@ -142,11 +146,11 @@
         if (selection[i].id === id) { selection.splice(i, 1); break; }
       }
     } else if (selection.length < 3) {
-      selection.push({ id: id, name: name, cat: cat || '' });
+      selection.push({ id: id, name: name, type: cat || 'vency' });
     } else {
       var replaced = selection[selection.length - 1];
       selection.pop();
-      selection.push({ id: id, name: name, cat: cat || '' });
+      selection.push({ id: id, name: name, type: cat || 'vency' });
       window.makeToast(window.escHtml('Se reemplazó ' + replaced.name));
     }
     updateUI();
@@ -158,7 +162,7 @@
     }
     var available = 3 - selection.length;
     var toAdd = Math.min(qty, available);
-    for (var j = 0; j < toAdd; j++) selection.push({ id: id, name: name, cat: cat || '' });
+    for (var j = 0; j < toAdd; j++) selection.push({ id: id, name: name, type: cat || 'vency' });
     updateUI();
   }
 
@@ -320,7 +324,8 @@
     if (trayHint) {
       if (decantPartial()) {
         var r = 3 - dCount;
-        trayHint.textContent = 'Añadí ' + r + (r === 1 ? ' más' : ' más') + ' y armá el set por ' + colones(SET_PRICE);
+        trayHint.textContent = 'Añadí ' + r + (r === 1 ? ' más' : ' más') + ' y armá el set' +
+          (selection.every(function (s) { return tierOf(s) === tierOf(selection[0]); }) ? ' por ' + colones(setForType(tierOf(selection[0]))) : '');
         trayHint.hidden = false;
       } else {
         trayHint.hidden = true;
@@ -363,11 +368,11 @@
     /* returns [{ name, sub, price, wa }] */
     var items = [];
     if (decantComplete()) {
-      items.push({ name: 'Set de 3 Decants · 10 ml', sub: selectionNames(), price: SET_PRICE,
+      items.push({ name: 'Set de 3 Decants · 10 ml', sub: selectionNames(), price: decantCost(),
                    wa: 'Set de 3 Decants (10 ml): ' + selectionNames() });
     } else if (decantPartial()) {
       selection.forEach(function (s) {
-        items.push({ name: s.name + ' · Decant 10 ml', sub: '', price: DECANT_PRICE,
+        items.push({ name: s.name + ' · Decant 10 ml', sub: '', price: priceForType(tierOf(s)),
                      wa: s.name + ' · Decant 10 ml' });
       });
     }
@@ -490,7 +495,7 @@
 
   function showDecantIntro(id, name, cat) {
     if (!popupEl || !popupCta) { handleClick(id, name, cat); return; }
-    pendingDecant = { id: id, name: name, cat: cat || '' };
+    pendingDecant = { id: id, name: name, type: cat || 'vency' };
     popupEl.hidden = false;
     document.body.style.overflow = 'hidden';
   }
@@ -599,7 +604,7 @@
         if (b.dataset.fragranceName === addName) block = b;
       });
       if (!block) return;
-      selection.push({ id: block.dataset.fragranceId, name: block.dataset.fragranceName });
+      selection.push({ id: block.dataset.fragranceId, name: block.dataset.fragranceName, type: block.dataset.fragranceCat || 'vency' });
       updateUI();
     } catch (e) { /* URLSearchParams unsupported — silent fallback */ }
   })();
