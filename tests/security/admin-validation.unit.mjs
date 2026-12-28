@@ -8,6 +8,7 @@ import { createKV } from '../tilopay/d1-shim.mjs';
 import * as inventory from '../../functions/api/inventory.js';
 import * as catalogRequest from '../../functions/api/catalog-request.js';
 import * as catalogImage from '../../functions/api/catalog-image/[id].js';
+import * as catalogAnuncio from '../../functions/api/catalog-anuncio.js';
 
 const ADMIN = 'clave-admin-de-prueba-1234';
 const PNG = new Uint8Array([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 0, 0, 0, 0, 0]);
@@ -76,4 +77,27 @@ test('catalog-image: un archivo viejo guardado como text/html se sirve como desc
   assert.equal(res.headers.get('Content-Type'), 'application/octet-stream');
   assert.match(res.headers.get('Content-Security-Policy'), /default-src 'none'/);
   assert.equal((await catalogImage.onRequest({ env, params: { id: '../x' } })).status, 404);
+});
+
+test('catalog-anuncio: un solo perfume a la vez; valida id y activo', async () => {
+  fresh();
+  const post = (body) => catalogAnuncio.onRequestPost({
+    env, request: new Request('https://vency.test/api/catalog-anuncio', { method: 'POST', body: JSON.stringify({ tok: ADMIN, ...body }) }),
+  });
+  const actual = async () => (await (await catalogAnuncio.onRequestGet({ env })).json()).id;
+
+  assert.equal(await actual(), null);
+  for (const b of [{ id: '<b>', activo: true }, { activo: true }, { id: 'a' }, { id: 'a', activo: 'si' }]) {
+    assert.equal((await post(b)).status, 400, JSON.stringify(b));
+  }
+  assert.equal((await post({ tok: 'otra-clave-cualquiera', id: 'a', activo: true })).status, 401);
+  assert.equal(await actual(), null);
+
+  await post({ id: 'citrus-enigma', activo: true });
+  await post({ id: 'vency-rouge', activo: true });
+  assert.equal(await actual(), 'vency-rouge');
+  await post({ id: 'citrus-enigma', activo: false }); // ya no era el anunciado
+  assert.equal(await actual(), 'vency-rouge');
+  await post({ id: 'vency-rouge', activo: false });
+  assert.equal(await actual(), null);
 });

@@ -2053,6 +2053,14 @@
   function stars(n) { return '\u2605'.repeat(n) + '\u2606'.repeat(5 - n); }
   function todayISO() { var d = new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
 
+  // Perfume que la tienda anuncia (uno solo). Cada ficha abierta registra aquí cómo repintarse.
+  var _anuncio = null;
+  var _anuncioPaint = {};
+  function setAnuncio(id) {
+    _anuncio = id;
+    Object.keys(_anuncioPaint).forEach(function (k) { _anuncioPaint[k](); });
+  }
+
   // Notas del perfume como etiquetas (si vienen como lista); si es una frase, como texto.
   function buildNoteChips(notes) {
     var parts = String(notes || '').split(/\s*[,\u00B7]\s*/).filter(Boolean);
@@ -2167,6 +2175,7 @@
     function refresh() {
       sum.innerHTML = '';
       var chips = el('span', 'sol-web__chips');
+      if (_anuncio === item.id) chips.appendChild(chip('Anunciado', 'nuevo'));
       if (state.nuevo) chips.appendChild(chip('Nuevo', 'nuevo'));
       if (state.temporada) chips.appendChild(chip(SEASONS.filter(function (s) { return s[0] === state.temporada; })[0][1], 'season'));
       var rv = _reviews[item.id] || [];
@@ -2198,6 +2207,29 @@
     paintSeg();
     row1.appendChild(seg);
     sec1.appendChild(row1);
+    // Anuncio en la tienda: se guarda aparte de las etiquetas porque solo hay uno a la vez.
+    var anWrap = el('label', 'sol-switch sol-switch--row');
+    var an = el('input', 'sol-show-archived-toggle'); an.type = 'checkbox'; an.setAttribute('role', 'switch');
+    anWrap.appendChild(an); anWrap.appendChild(el('span', null, 'Anunciar en la tienda'));
+    sec1.appendChild(anWrap);
+    var anHint = el('div', 'sol-sec__hint', 'Tarjeta pequeña en la tienda, una vez por visitante. Solo se anuncia un perfume a la vez. ');
+    var anSee = el('a', null, 'Ver cómo queda');
+    anSee.href = '/?anuncio=' + encodeURIComponent(item.id); anSee.target = '_blank'; anSee.rel = 'noopener';
+    anHint.appendChild(anSee);
+    sec1.appendChild(anHint);
+    an.addEventListener('change', function () {
+      var prevId = _anuncio, on = an.checked;
+      setAnuncio(on ? item.id : null);
+      fetch('/api/catalog-anuncio', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: item.id, activo: on, tok: token })
+      }).then(function (r) { if (!r.ok) throw r; return r.json(); })
+        .then(function (d) { setAnuncio(d.id); showToast(on ? 'La tienda ya anuncia ' + item.name : 'Anuncio apagado'); })
+        .catch(function (r) { setAnuncio(prevId); showToast(adminErrorMsg(r), true); });
+    });
+    _anuncioPaint[item.id] = function () { an.checked = _anuncio === item.id; refresh(); };
+    an.checked = _anuncio === item.id;
     body.appendChild(sec1);
 
     // 2) A qué huele
@@ -2792,11 +2824,13 @@
     fetch('/api/availability').then(function (r) { return r.json(); }).catch(function () { return {}; }),
     fetch('/api/catalog-archive').then(function (r) { return r.json(); }).catch(function () { return {}; }),
     fetch('/api/catalog-tags').then(function (r) { return r.json(); }).catch(function () { return {}; }),
-    fetch('/api/catalog-reviews').then(function (r) { return r.json(); }).catch(function () { return {}; })
+    fetch('/api/catalog-reviews').then(function (r) { return r.json(); }).catch(function () { return {}; }),
+    fetch('/api/catalog-anuncio').then(function (r) { return r.json(); }).catch(function () { return {}; })
   ]).then(function (results) {
     _kvCatalogEntries = Array.isArray(results[0]) ? results[0] : [];
     _tags = (results[3] && results[3].tags) || {};
     _reviews = (results[4] && results[4].reviews) || {};
+    _anuncio = (results[5] && results[5].id) || null;
 
     // Merge server availability truth into localStorage (fixes cross-device drift)
     var serverUnavail = results[1].unavailable || [];

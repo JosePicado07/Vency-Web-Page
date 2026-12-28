@@ -1,0 +1,35 @@
+/* Anuncio de fragancia nueva: tarjeta pequeña abajo a la izquierda, sin tapar ni
+   oscurecer la página. La carga scripts/anuncio.js solo cuando hay algo que mostrar. */
+.anuncio {
+  position: fixed; left: 1rem; bottom: 1.5rem; z-index: 190; /* debajo de los avisos ("Deshacer"), WhatsApp, el carrito y las ventanas */
+  /* A la derecha queda libre la columna de WhatsApp y la flecha: 1.5rem + 52px + aire. */
+  width: calc(100% - 1rem - 1.5rem - 52px - 0.75rem); max-width: 320px;
+  display: flex; align-items: center;
+  background: var(--botanical-parchment); color: var(--volcanic-ink);
+  border: 1px solid var(--atelier-stone); border-radius: 12px; overflow: hidden;
+  transition: translate 0.48s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.25s;
+}
+.anuncio__link { flex: 1; min-width: 0; display: flex; align-items: center; gap: 0.75rem; color: inherit; text-decoration: none; }
+.anuncio__img { flex: none; align-self: stretch; width: 72px; height: auto; min-height: 76px; object-fit: cover; }
+.anuncio__text { min-width: 0; padding: 0.5rem 0; }
+.anuncio__kicker, .anuncio__origin { display: block; font: 600 0.75rem/1.35 'Manrope', sans-serif; }
+.anuncio__kicker { color: var(--warm-ochre-dark); }
+.anuncio__origin { color: var(--ink-muted); font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.anuncio__name {
+  font: 700 1rem/1.2 'Bitter', serif;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
+}
+.anuncio__link:hover .anuncio__name { text-decoration: underline; text-underline-offset: 3px; }
+.anuncio__close {
+  flex: none; align-self: flex-start; width: 44px; height: 44px; padding: 0;
+  display: grid; place-items: center; border: 0; background: none; cursor: pointer; color: var(--ink-muted);
+}
+.anuncio__close:hover { color: var(--volcanic-ink); }
+.anuncio :is(a, button):focus-visible { outline: 2px solid var(--warm-ochre); outline-offset: -3px; border-radius: 10px; }
+
+/* Con la barra del carrito abierta sube igual que WhatsApp (ver .has-tray en styles.css). */
+.has-tray .anuncio { translate: 0 calc(-1 * var(--tray-h, 120px) + 0.5rem); }
+.anuncio.is-out { opacity: 0; translate: -24px 0; }
+
+@media (prefers-reduced-motion: reduce) { .anuncio { transition: none; } }
+@media print { .anuncio { display: none; } }

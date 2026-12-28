@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import { createKV } from '../tilopay/d1-shim.mjs';
 import * as availability from '../../functions/api/availability.js';
 import * as archive from '../../functions/api/catalog-archive.js';
+import * as anuncio from '../../functions/api/catalog-anuncio.js';
 import * as inventory from '../../functions/api/inventory.js';
 import * as catalogRequest from '../../functions/api/catalog-request.js';
 
@@ -23,6 +24,7 @@ const writes = [
   ['availability', (b) => availability.onRequestPost(ctx(req('/api/availability', 'POST', b), env)), { id: 'absolu-authority', available: false }],
   ['catalog-archive (archivar)', (b) => archive.onRequestPost(ctx(req('/api/catalog-archive', 'POST', b), env)), { id: 'absolu-authority', archived: true }],
   ['catalog-archive (borrar)', (b) => archive.onRequestPost(ctx(req('/api/catalog-archive', 'POST', b), env)), { id: 'absolu-authority', deleted: true }],
+  ['catalog-anuncio', (b) => anuncio.onRequestPost(ctx(req('/api/catalog-anuncio', 'POST', b), env)), { id: 'absolu-authority', activo: true }],
   ['inventory', (b) => inventory.onRequestPost(ctx(req('/api/inventory', 'POST', b), env)), { updates: { 'x:decant': { oil_ml: 1 } } }],
   ['catalog-request PATCH', (b) => catalogRequest.onRequest(ctx(req('/api/catalog-request', 'PATCH', b), env)), { id: 'nope', action: 'delete' }],
 ];
