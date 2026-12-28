@@ -254,10 +254,8 @@
       if (_upgradeImg) { _upgradeImg.onload = _upgradeImg.onerror = null; _upgradeImg = null; }
       var checked = fmtOptions.querySelector('input:checked');
       var img = fmtModal && fmtModal.querySelector('.js-fmt-img');
-      var isRealBottlePhoto = checked && checked.value === '100ml' && fmtFrag &&
-        (fmtFrag.vencyCat === 'nicho' || fmtFrag.vencyCat === 'ultra-nicho' || fmtFrag.vencyCat === 'disenador');
       var fmtSrc = checked && (checked.value === '100ml' ? get100mlImage(fmtFrag) : FMT_IMAGES[checked.value]);
-      if (fmtImgBadge) fmtImgBadge.hidden = isRealBottlePhoto ? true : !(fmtFrag && fmtFrag.inspo);
+      if (fmtImgBadge) fmtImgBadge.hidden = !etiquetaDe(fmtFrag); /* la etiqueta se queda en todos los formatos */
       if (checked && img && fmtSrc) {
         clearTimeout(_fmtImgTimer);
         cambiarFoto(fmtSrc, Array.prototype.indexOf.call(fmtOptions.querySelectorAll('input'), checked), _soltarX);
@@ -498,6 +496,11 @@
     setTimeout(function () { c.remove(); }, 800);
   }
 
+  /* La misma etiqueta que muestra la tarjeta: INSPIRACIÓN, CREACIÓN PROPIA… */
+  function etiquetaDe(frag) {
+    return (frag && (frag.etiqueta || (frag.inspo ? 'INSPIRACIÓN' : ''))) || '';
+  }
+
   function openFmtModal(frag, origenImg) {
     if (!fmtOverlay || !fmtModal || !fmtImg || !fmtName || !fmtOptions) return;
     /* Cancel any in-flight timers / upgrade from a previous open. */
@@ -577,7 +580,10 @@
         fmtHistory.hidden = true;
       }
     }
-    if (fmtImgBadge) fmtImgBadge.hidden = !frag.inspo;
+    if (fmtImgBadge) {
+      fmtImgBadge.textContent = etiquetaDe(frag);
+      fmtImgBadge.hidden = !etiquetaDe(frag);
+    }
     if (fmtInspo) {
       if (frag.inspo) { fmtInspo.textContent = frag.inspo; fmtInspo.hidden = false; }
       else { fmtInspo.hidden = true; }
@@ -1393,6 +1399,7 @@
     if (!btn) return;
     var card = btn.closest('[data-fragrance-id]');
     if (card) {
+      var etiqueta = card.querySelector('.cat-entry__img-badge');
       /* card.dataset.cat / .gender carry the real tier (nicho/disenador/
          ultra-nicho/creación propia) and gender for EVERY catalog card —
          icon-series and regular external-brand interpretations alike —
@@ -1409,7 +1416,8 @@
         notes:    card.dataset.fragranceNotes || '',
         phrase:   card.dataset.fragrancePhrase || '',
         gender:   card.dataset.gender || null,
-        vencyCat: card.dataset.cat || null
+        vencyCat: card.dataset.cat || null,
+        etiqueta: etiqueta ? etiqueta.textContent.trim() : ''
       }, e.isTrusted ? btn.querySelector('.cat-entry__img') : null); /* abierta por enlace (#id): la página aún se está moviendo */
     }
   });
