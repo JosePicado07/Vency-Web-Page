@@ -27,7 +27,8 @@
         id: slugify_((f.brand || '') + '-' + f.name),
         name: (f.brand || '') + ' · ' + f.name,
         image: f.image || 'assets/images/default-bottle.jpg',
-        notes: []
+        notes: [],
+        tier: f.cat || 'vency' /* el nivel decide el precio, igual que en el servidor */
       };
     });
     return vency.map(function (f) {
@@ -35,6 +36,9 @@
       return isIcon ? Object.assign({}, f, { name: f.inspiration.brand + ' · ' + f.inspiration.name }) : f;
     }).concat(full);
   }
+
+  /* La versión de 400 px: las originales pesan de más para una miniatura. */
+  function miniatura(src) { return window.toWebp400 ? window.toWebp400(src) : src; }
 
   var catalogMap = null;
   function getCatalogMap() {
@@ -45,6 +49,24 @@
     return catalogMap;
   }
 
+  /* Varias páginas no cargan el catálogo de marcas y sus perfumes salían sin foto en el
+     carrito. Si hay algo en el carrito, se pide cuando la página ya terminó de cargar. */
+  function pedirCatalogo() {
+    if (window.VENCY_FULL_CATALOG || pedirCatalogo.pedido) return;
+    var c = getCart();
+    if (!c || !((c.selection || []).length + (c.bottles || []).length)) return;
+    pedirCatalogo.pedido = true;
+    var s = document.createElement('script');
+    s.src = 'scripts/catalogo-data.js';
+    s.onload = function () {
+      catalogMap = null;
+      if (drawer.classList.contains('is-open')) renderCart();
+    };
+    document.body.appendChild(s);
+  }
+  if (document.readyState === 'complete') pedirCatalogo();
+  else window.addEventListener('load', pedirCatalogo);
+
   var _openTrigger = null;
   var _drawerUnavailSet = new Set();
 
@@ -53,6 +75,7 @@
     overlay.classList.add('is-open');
     drawer.classList.add('is-open');
     document.body.style.overflow = 'hidden';
+    pedirCatalogo();
     renderCart();
     entradaCarrito();
     setTimeout(function () { if (close) close.focus(); }, 60);
@@ -240,12 +263,12 @@
     selection.forEach(function (s) {
       var frag = cmap[s.id];
       var name = s.name || (frag ? frag.name : s.id);
-      var img  = frag ? frag.image : '';
+      var img  = frag ? miniatura(frag.image) : '';
       var itemPrice = _priceForType(s.type || 'vency');
       var dBlocked = _drawerUnavailSet.has(s.id);
       itemsHtml +=
         '<div class="cart-item' + (dBlocked ? ' cart-item--agotado' : '') + '">' +
-          '<img src="' + img + '" alt="" class="cart-item__img" loading="lazy">' +
+          '<img src="' + img + '" alt="" class="cart-item__img" loading="lazy" onload="this.classList.toggle(\'es-escena\', this.naturalWidth >= this.naturalHeight)">' +
           '<div class="cart-item__info">' +
             '<div class="cart-item__name">' + escHtml(name) + (dBlocked ? '<span class="cart-agotado-tag">No disponible</span>' : '') + '</div>' +
             '<div class="cart-item__variant">Decant · 10 ml</div>' +
@@ -261,14 +284,14 @@
     bottles.forEach(function (b) {
       var frag = cmap[b.id];
       var name = b.name || (frag ? frag.name : b.id);
-      var img  = frag ? frag.image : '';
+      var img  = frag ? miniatura(frag.image) : '';
       var qty = b.qty || 1;
       var unitPrice = b.price || 0;
       total += unitPrice * qty;
       var bBlocked = _drawerUnavailSet.has(b.id);
       itemsHtml +=
         '<div class="cart-item' + (bBlocked ? ' cart-item--agotado' : '') + '">' +
-          '<img src="' + img + '" alt="" class="cart-item__img" loading="lazy">' +
+          '<img src="' + img + '" alt="" class="cart-item__img" loading="lazy" onload="this.classList.toggle(\'es-escena\', this.naturalWidth >= this.naturalHeight)">' +
           '<div class="cart-item__info">' +
             '<div class="cart-item__name">' + escHtml(name) + (bBlocked ? '<span class="cart-agotado-tag">No disponible</span>' : '') + '</div>' +
             '<div class="cart-item__variant">Frasco · ' + escHtml(b.fmt || '30ml') + (qty > 1 ? ' · ' + qty + ' uds' : '') + '</div>' +
@@ -347,14 +370,14 @@
     upsell.innerHTML =
       '<div class="cart-drawer__upsell-head">' +
         '<div class="cart-drawer__upsell-label">Completa con</div>' +
-        '<div class="cart-drawer__upsell-meta">Decant 10 ml · ₡6.000 c/u</div>' +
+        '<div class="cart-drawer__upsell-meta">Decant 10 ml · desde ₡5.000</div>' +
       '</div>' +
       '<div class="cart-drawer__upsell-wrap">' +
         '<button class="cart-upsell-arrow cart-upsell-arrow--prev" type="button" aria-label="Anterior">' + arrowSvg + '</button>' +
         '<div class="cart-drawer__upsell-items">' +
           show.map(function (f) {
-            return '<button type="button" class="cart-upsell-item" data-upsell-id="' + f.id + '" data-upsell-name="' + escHtml(f.name) + '">' +
-              '<img src="' + f.image + '" alt="" class="cart-upsell-item__img" loading="lazy">' +
+            return '<button type="button" class="cart-upsell-item" data-upsell-id="' + f.id + '" data-upsell-name="' + escHtml(f.name) + '" data-upsell-tier="' + escHtml(f.tier || 'vency') + '">' +
+              '<img src="' + miniatura(f.image) + '" alt="" class="cart-upsell-item__img" loading="lazy" onload="this.classList.toggle(\'es-escena\', this.naturalWidth >= this.naturalHeight)">' +
               '<span class="cart-upsell-item__name">' + escHtml(f.name) + '</span>' +
             '</button>';
           }).join('') +
@@ -380,12 +403,12 @@
     next.addEventListener('click', function () { scrollBy(1); });
   }
 
-  function addUpsellToCart(id, name) {
+  function addUpsellToCart(id, name, tier) {
     if (!id) return;
     try {
       var raw = localStorage.getItem('vency_cart_v1');
       var cart = raw ? JSON.parse(raw) : { selection: [], bottles: [], ref: null, pending: null };
-      cart.selection.push({ id: id, name: name, type: 'vency' });
+      cart.selection.push({ id: id, name: name, type: tier || 'vency' });
       localStorage.setItem('vency_cart_v1', JSON.stringify(cart));
       window.dispatchEvent(new CustomEvent('vency-cart-update'));
       renderCart();
@@ -398,7 +421,7 @@
       if (!item) return;
       var id = item.getAttribute('data-upsell-id');
       var name = item.getAttribute('data-upsell-name');
-      addUpsellToCart(id, name);
+      addUpsellToCart(id, name, item.getAttribute('data-upsell-tier'));
     });
   }
 

@@ -36,6 +36,8 @@
     var src = imgMap[id];
     if (!src) return '';
     return '<img class="carrito__item-thumb" src="' + esc(src) + '" alt="" loading="lazy"' +
+      /* Foto apaisada (creaciones propias): llena el cuadro. Frasco sobre blanco: entra completo. */
+      ' onload="this.classList.toggle(\'es-escena\', this.naturalWidth >= this.naturalHeight)"' +
       ' onerror="this.style.display=\'none\'">';
   }
 

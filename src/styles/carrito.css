@@ -125,15 +125,15 @@
 .carrito__item:first-child { border-top: none; }
 
 .carrito__item-thumb {
-  width: 52px;
-  height: 68px;
+  width: 64px;
+  height: 64px;
   object-fit: contain;
-  object-position: center bottom;
-  border-radius: 6px;
+  border-radius: 8px;
   flex-shrink: 0;
-  background: oklch(92% 0.006 90);
-  mix-blend-mode: multiply;
+  mix-blend-mode: multiply; /* sin fondo propio: el blanco de la foto se funde con la página */
 }
+
+.carrito__item-thumb.es-escena { object-fit: cover; mix-blend-mode: normal; }
 
 .carrito__item-info {
   flex: 1;
