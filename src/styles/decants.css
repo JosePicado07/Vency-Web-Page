@@ -444,6 +444,9 @@
   min-width: 0;
 }
 
+/* Sin decants en el carrito no se dibujan los tres espacios vacíos */
+.dc-tray__slots[hidden] { display: none; }
+
 .dc-tray__slot {
   flex: 1;
   max-width: 13rem;
@@ -874,17 +877,6 @@
   .dc-tray__cta {
     flex: 1;
     text-align: center;
-  }
-}
-
-/* === BODY PADDING WHEN TRAY IS OPEN (prevents content hiding behind fixed tray) === */
-.has-tray main {
-  padding-bottom: 5.5rem;
-}
-
-@media (max-width: 767px) {
-  .has-tray main {
-    padding-bottom: 9rem;
   }
 }
 

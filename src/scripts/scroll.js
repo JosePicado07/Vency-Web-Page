@@ -38,8 +38,14 @@
   /* Back-to-top */
   var btn = document.querySelector('.js-to-top');
   if (btn) {
+    /* Solo aparece al subir: bajando por el catálogo tapaba las tarjetas. */
+    var lastY = window.scrollY;
     function onScroll() {
-      btn.classList.toggle('is-visible', window.scrollY > 600);
+      var y = window.scrollY;
+      if (y <= 600) btn.classList.remove('is-visible');
+      else if (Math.abs(y - lastY) < 8) return; /* temblor del dedo */
+      else btn.classList.toggle('is-visible', y < lastY);
+      lastY = y;
     }
     window.addEventListener('scroll', onScroll, { passive: true });
     onScroll();
