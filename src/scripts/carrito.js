@@ -161,7 +161,6 @@
   var shippingRowEl = document.getElementById('js-shipping-row');
   var shippingAmtEl = document.getElementById('js-shipping-amount');
   var shipNudgeEl   = document.getElementById('js-ship-nudge');
-  if (shippingAmtEl) shippingAmtEl.textContent = colones(SHIPPING_FEE);
   var pickupNote = document.querySelector('.js-pickup-note');
   var methodsEl  = document.getElementById('js-methods');
   var sinpeAmt   = document.querySelector('.js-sinpe-amount');
@@ -324,7 +323,11 @@
     var _sub  = subtotal();
     var _ship = shippingFee();
     var grand = _sub + _ship;
-    if (shippingRowEl) shippingRowEl.hidden = (_ship === 0);
+    if (shippingRowEl) shippingRowEl.hidden = !isDelivery();
+    if (shippingAmtEl) {
+      shippingAmtEl.innerHTML = _ship > 0 ? colones(_ship) : '<s>' + colones(SHIPPING_FEE) + '</s> Gratis';
+      shippingAmtEl.classList.toggle('carrito__total-value--gratis', _ship === 0);
+    }
     totalEl.textContent = colones(grand);
     if (sinpeAmt) sinpeAmt.textContent = colones(grand);
 
@@ -352,14 +355,10 @@
 
     // Shipping nudge
     if (shipNudgeEl) {
-      if (!isDelivery()) {
-        shipNudgeEl.hidden = true;
-      } else if (_sub >= FREE_SHIP_THRESHOLD) {
-        shipNudgeEl.hidden = false;
-        shipNudgeEl.textContent = 'Envío gratis incluido en este pedido.';
-      } else {
-        shipNudgeEl.hidden = false;
-        shipNudgeEl.innerHTML = 'Añadí <strong>' + colones(FREE_SHIP_THRESHOLD - _sub) + '</strong> más para envío gratis.';
+      shipNudgeEl.hidden = _ship === 0;
+      if (_ship > 0) {
+        shipNudgeEl.innerHTML = 'Añadí <strong>' + colones(FREE_SHIP_THRESHOLD - _sub) + '</strong> más y el envío es gratis.';
+        shipNudgeEl.style.setProperty('--avance', _sub / FREE_SHIP_THRESHOLD);
       }
     }
 
