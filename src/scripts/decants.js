@@ -335,13 +335,15 @@
       if (_ct <= 0 || _isPickup) {
         trayShipNudge.hidden = true;
       } else if (_envio >= FREE_SHIP_THRESHOLD) {
-        trayShipNudge.innerHTML = '🚚 Envío gratis incluido en este pedido.';
+        trayShipNudge.textContent = 'Tu envío es gratis';
         trayShipNudge.hidden = false;
       } else {
-        trayShipNudge.innerHTML = 'Agregá <strong>' + colones(FREE_SHIP_THRESHOLD - _envio) + '</strong> más y tenés envío gratis.';
+        trayShipNudge.innerHTML = 'Añadí <strong>' + colones(FREE_SHIP_THRESHOLD - _envio) + '</strong> más y el envío es gratis';
         trayShipNudge.hidden = false;
       }
     }
+
+    if (trayShipNudge) trayShipNudge.style.setProperty('--avance', Math.min(1, _envio / FREE_SHIP_THRESHOLD));
 
     /* order button — always points at the cart page now */
     if (orderBtn) {

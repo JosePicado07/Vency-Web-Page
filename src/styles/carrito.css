@@ -276,6 +276,39 @@
   color: var(--ink-muted);
 }
 
+.carrito__total-value--gratis { color: var(--sage-mineral); }
+
+.carrito__total-value--gratis s {
+  margin-right: 0.35rem;
+  font-family: 'Manrope', sans-serif;
+  font-size: 0.82rem;
+  font-weight: 500;
+  color: var(--ink-muted);
+}
+
+/* La línea de avance ya separa la fila de envío del total */
+.carrito__total-row--shipping:has(+ .carrito__envio-meta:not([hidden])) {
+  margin-bottom: 0;
+  border-bottom: 0;
+}
+
+/* Cuánto falta para el envío gratis: texto y línea de avance (--avance: 0 a 1) */
+.carrito__envio-meta {
+  margin: 0 0 1rem;
+  font-family: 'Manrope', sans-serif;
+  font-size: 0.85rem;
+  line-height: 1.4;
+  color: var(--volcanic-ink);
+}
+
+.carrito__envio-meta::after {
+  content: '';
+  display: block;
+  height: 3px;
+  margin-top: 0.55rem;
+  background: linear-gradient(var(--warm-ochre), var(--warm-ochre)) no-repeat 0 0 / calc(var(--avance, 0) * 100%) 100% var(--border);
+}
+
 .carrito__set-nudge {
   font-family: 'Manrope', sans-serif;
   font-size: 0.82rem;
