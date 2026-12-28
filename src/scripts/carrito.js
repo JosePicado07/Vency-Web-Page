@@ -141,8 +141,8 @@
     save();
   }
 
-  function addDecant(id, name) {
-    state.selection.push({ id: id, name: name });
+  function addDecant(id, name, type) {
+    state.selection.push({ id: id, name: name, type: type || 'vency' });
     save();
   }
 
@@ -467,7 +467,7 @@
     } else if (e.target.closest('.js-qty-inc')) {
       if (fmt === 'decant') {
         var existing = state.selection.find(function (x) { return x.id === id; });
-        if (existing) addDecant(id, existing.name);
+        if (existing) addDecant(id, existing.name, existing.type);
       } else {
         var b2 = state.bottles.find(function (x) { return x.id === id && x.fmt === fmt; });
         if (b2) setBottleQty(id, fmt, (b2.qty || 1) + 1);

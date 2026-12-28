@@ -11,10 +11,10 @@ import { PRODUCT_TIERS } from './catalog-products.js';
 export const CURRENCY = 'CRC';
 
 export const PRICES = {
-  decant: { vency: 6000, disenador: 6000, nicho: 6000, 'ultra-nicho': 6000 },
+  decant: { vency: 6000, disenador: 5000, nicho: 6000, 'ultra-nicho': 6000 },
   set3:   { vency: 14900, disenador: 12900, nicho: 14900, 'ultra-nicho': 14900 },
   '30ml': { vency: 14900, disenador: 12900, nicho: 14900, 'ultra-nicho': 14900 },
-  '100ml':{ vency: 26900, disenador: 23900, nicho: 26900, 'ultra-nicho': 26900 },
+  '100ml':{ vency: 26900, disenador: 26900, nicho: 26900, 'ultra-nicho': 26900 },
   shipping: 2500,
   freeShipping: 30000,
 };
