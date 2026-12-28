@@ -206,6 +206,7 @@
 .fmt-overlay.is-open .fmt-modal { transform: translateY(0); transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1); }
 
 @media (min-width: 700px) {
+  .fmt-modal__img-wrap { --lado: 2rem; }
   .fmt-modal {
     border-radius: 2px;
     border-top: none;
@@ -254,18 +255,22 @@
 }
 .fmt-modal__img-wrap {
   position: relative;
-  width: 100%;
-  max-width: 260px;
+  /* De borde a borde de la hoja y sin fondo propio: la foto va sola y,
+     al cambiar de formato, corre por todo el ancho. */
+  align-self: stretch;
+  margin-inline: calc(-1 * var(--lado, 1.75rem));
   height: clamp(200px, 48vw, 280px);
   overflow: hidden;
-  background: color-mix(in oklch, var(--atelier-stone) 28%, var(--botanical-parchment));
-  border-radius: 0;
   margin-bottom: 1rem;
   isolation: isolate; /* el multiply de la foto se mezcla solo dentro de este recuadro */
 }
 .fmt-modal__img {
-  width: 100%;
+  /* La caja mide lo que mide la foto, así las esquinas redondeadas son las suyas. */
+  width: auto;
   height: 100%;
+  max-width: calc(100% - 3.5rem);
+  margin: 0 auto;
+  border-radius: 12px;
   object-fit: contain;
   display: block;
   transition: opacity 0.18s ease-out;
@@ -273,19 +278,19 @@
 }
 .fmt-modal__img-badge {
   position: absolute;
-  bottom: 0;
-  left: 0;
-  right: 0;
+  bottom: 0.6rem;
+  left: 50%;
+  translate: -50% 0;
   background: var(--warm-ochre);
   color: var(--botanical-parchment);
   font-family: 'Manrope', sans-serif;
-  font-size: 0.48rem;
+  font-size: 0.5rem;
   font-weight: 600;
-  letter-spacing: 0.1em;
+  letter-spacing: 0.12em;
   text-transform: uppercase;
   text-align: center;
-  padding: 0.22rem 0.2rem;
-  border-radius: 0;
+  padding: 0.3rem 0.75rem;
+  border-radius: 99px;
   display: block;
 }
 /* display:block above overrides UA [hidden]{display:none} — re-enforce it */
@@ -507,4 +512,125 @@
 /* Sin movimiento si el sistema lo pide (también anula los estilos en línea del gesto). */
 @media (prefers-reduced-motion: reduce) {
   .fmt-overlay, .fmt-modal { transition-duration: 0.01ms !important; }
+}
+
+/* === MOVIMIENTO — la foto viaja de la tarjeta a la ficha (viajar() en catalogo.js) === */
+.fmt-viaje {
+  position: fixed;
+  z-index: 710; /* sobre .fmt-overlay */
+  pointer-events: none;
+  transform-origin: 0 0;
+  will-change: transform;
+  isolation: isolate;
+  background: var(--botanical-parchment); /* igual a la hoja: al llegar no se nota el cambio */
+  overflow: hidden;
+  border-radius: 12px;
+}
+/* La franja "Inspiración" aparece cuando la foto ya llegó. */
+.fmt-modal__img-badge { transition: opacity 0.2s ease-out; }
+.fmt-modal.is-llegando .fmt-modal__img-badge { opacity: 0; transition: none; }
+.fmt-viaje img { display: block; width: 100%; height: 100%; object-fit: contain; mix-blend-mode: multiply; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .cat-entry__card {
+    transition:
+      border-color     0.25s var(--ease-expo),
+      background-color 0.25s var(--ease-expo),
+      transform        0.4s var(--ease-expo);
+  }
+  .cat-entry__card:active { transform: scale(0.97); transition-duration: 100ms; }
+  .fmt-modal__close { transition: color 0.18s var(--ease-expo), background 0.18s var(--ease-expo), transform 0.35s var(--ease-expo); }
+  .fmt-modal__close:active { transform: scale(0.88); transition-duration: 80ms; }
+  .fmt-modal__confirm { transition: background 0.18s var(--ease-expo), color 0.18s var(--ease-expo), transform 0.35s var(--ease-expo); }
+  .fmt-modal__confirm:active:not(:disabled) { transform: scale(0.98); transition-duration: 80ms; }
+}
+
+/* === MOVIMIENTO — cambio de formato: estante de fotos, resaltado y botón === */
+.fmt-modal__img-wrap { touch-action: pan-y; }
+.fmt-modal__img-sale { position: absolute; inset: 0; margin: 0 auto; pointer-events: none; }
+.fmt-modal__img-badge { z-index: 1; }
+.fmt-modal__close { z-index: 2; }
+
+.fmt-modal__options { position: relative; }
+.fmt-modal__marca {
+  position: absolute; top: 0; left: 0; right: 0;
+  pointer-events: none;
+  background: color-mix(in oklch, var(--warm-ochre) 10%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--warm-ochre) 45%, transparent);
+  border-radius: 3px;
+  opacity: 0;
+}
+.fmt-modal__marca.is-on { opacity: 1; }
+.tiene-marca .fmt-option { position: relative; }
+.tiene-marca .fmt-option.is-selected { background: transparent; }
+/* El contorno de foco queda para el teclado; con el dedo ya lo dice el resaltado. */
+.fmt-option:focus-within:not(:has(input:focus-visible)) { outline: none; }
+
+/* La tinta llena el botón de izquierda a derecha cuando ya hay formato. */
+.fmt-modal__confirm { position: relative; isolation: isolate; overflow: hidden; border: 1px solid transparent; }
+.fmt-modal__confirm, .fmt-modal__confirm:hover, .fmt-modal__confirm:disabled { background: transparent; }
+.fmt-modal__confirm::before {
+  content: ''; position: absolute; inset: -1px; z-index: -1;
+  background: var(--volcanic-ink);
+  transform-origin: 0 50%;
+}
+.fmt-modal__confirm:hover::before { background: oklch(27% 0.036 150); }
+.fmt-modal__confirm:disabled::before { transform: scaleX(0); }
+.fmt-modal__confirm.is-listo::after {
+  content: ''; display: inline-block; width: 0.4em; height: 0.75em; margin-left: 0.7em;
+  border: solid currentColor; border-width: 0 2px 2px 0;
+  transform: rotate(45deg) translate(-0.1em, -0.1em);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .fmt-modal__marca { transition: transform 0.5s var(--ease-expo), opacity 0.25s ease-out; }
+  .fmt-option__label, .fmt-option__desc { transition: transform 0.5s var(--ease-expo); }
+  .fmt-option__price { transition: transform 0.5s var(--ease-expo); transform-origin: 100% 50%; }
+  .fmt-option.is-selected .fmt-option__label,
+  .fmt-option.is-selected .fmt-option__desc { transform: translateX(4px); }
+  .fmt-option.is-selected .fmt-option__price { transform: translateX(-8px) scale(1.08); }
+  .fmt-option__indicator::after { transition: transform 0.45s var(--ease-expo); }
+  .fmt-modal__confirm::before { transition: transform 0.6s var(--ease-expo), background-color 0.18s; }
+  .fmt-modal__confirm.is-listo::after { animation: listo 0.4s var(--ease-expo) both; }
+
+  .is-entrando .fmt-modal__head-text,
+  .is-entrando .fmt-tabs,
+  .is-entrando .fmt-option,
+  .is-entrando .fmt-modal__confirm { animation: ficha-entra 0.55s var(--ease-expo) both; }
+  .is-entrando .fmt-modal__head-text { animation-delay: 0.08s; }
+  .is-entrando .fmt-tabs { animation-delay: 0.13s; }
+  .is-entrando .fmt-option:nth-of-type(1) { animation-delay: 0.17s; }
+  .is-entrando .fmt-option:nth-of-type(2) { animation-delay: 0.21s; }
+  .is-entrando .fmt-option:nth-of-type(3) { animation-delay: 0.25s; }
+  .is-entrando .fmt-modal__confirm { animation-delay: 0.3s; }
+}
+@keyframes ficha-entra { from { opacity: 0; transform: translateY(16px); } }
+@keyframes listo { from { opacity: 0; transform: rotate(45deg) translate(-0.1em, -0.1em) scale(0.4); } }
+
+/* Pestañas: una sola línea que se desliza y un panel que entra del lado que corresponde. */
+.fmt-tabs.tiene-linea { position: relative; }
+.fmt-tabs.tiene-linea .fmt-tab.is-on { border-bottom-color: transparent; }
+.fmt-tabs__linea {
+  position: absolute; left: 0; bottom: -1px; width: 100px; height: 2px;
+  background: var(--warm-ochre); transform-origin: 0 50%; pointer-events: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .fmt-tabs__linea { transition: transform 0.45s var(--ease-expo); }
+  .fmt-tabs__panel.is-enter { animation: panel-de-lado 0.42s var(--ease-expo); }
+}
+@keyframes panel-de-lado { from { opacity: 0; transform: translateX(var(--panel-dx, 22px)); } }
+@media (max-width: 699px) {
+  .fmt-modal { box-shadow: 0 50vh 0 var(--botanical-parchment); } /* tapa el hueco mientras la hoja baja de alto */
+}
+
+.fmt-viaje--carrito { background: none; overflow: visible; isolation: auto; }
+.fmt-viaje--carrito img { mix-blend-mode: normal; transform-origin: 0 0; border-radius: 4px; }
+
+/* Filtros */
+@media (prefers-reduced-motion: no-preference) {
+  .cat-filter-panel:not([hidden]) .cat-filter-group { animation: ficha-entra 0.5s var(--ease-expo) both; }
+  .cat-filter-panel:not([hidden]) .cat-filter-group:nth-child(2) { animation-delay: 0.05s; }
+  .cat-filter-panel:not([hidden]) .cat-filter-group:nth-child(3) { animation-delay: 0.1s; }
+  .cat-pill { transition: color 0.2s, border-color 0.2s, background-color 0.2s, transform 0.35s var(--ease-expo); }
+  .cat-pill:active { transform: scale(0.94); transition-duration: 80ms; }
 }

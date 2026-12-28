@@ -90,8 +90,36 @@
   var fmtNotes    = fmtModal && fmtModal.querySelector('.js-fmt-notes');
 
   /* Pestañas del modal: Formatos (compra) y Reseñas (solo si hay reseñas). */
+  var CURVA = 'cubic-bezier(0.16, 1, 0.3, 1)'; /* --ease-expo, la curva de la casa */
+  var _sinMovimiento = window.matchMedia('(prefers-reduced-motion: reduce)');
+  function sinMov() { return _sinMovimiento.matches || !Element.prototype.animate; }
+
+  /* La línea ocre es una sola y se desliza de una pestaña a otra. */
+  var fmtTabs = fmtModal && fmtModal.querySelector('.js-fmt-tabs');
+  var fmtLinea = null;
+  if (fmtTabs) {
+    fmtLinea = document.createElement('span');
+    fmtLinea.className = 'fmt-tabs__linea';
+    fmtLinea.setAttribute('aria-hidden', 'true');
+    fmtTabs.appendChild(fmtLinea);
+    fmtTabs.classList.add('tiene-linea');
+  }
+  function moverLinea(animada) {
+    var on = fmtTabs && fmtTabs.querySelector('.fmt-tab.is-on');
+    if (!on) return;
+    if (!animada) fmtLinea.style.transition = 'none';
+    fmtLinea.style.transform = 'translateX(' + on.offsetLeft + 'px) scaleX(' + on.offsetWidth / 100 + ')';
+    if (!animada) { void fmtLinea.offsetWidth; fmtLinea.style.transition = ''; }
+  }
+
+  var _altoAnim = null; /* la hoja cambia de alto deslizándose, no de golpe */
   function setFmtTab(tab, animate) {
     if (!fmtModal) return;
+    var tabs = Array.prototype.slice.call(fmtModal.querySelectorAll('.js-fmt-tab'));
+    var antes = tabs.findIndex(function (b) { return b.classList.contains('is-on'); });
+    var ahora = tabs.findIndex(function (b) { return b.getAttribute('data-tab') === tab; });
+    var alto = fmtModal.offsetHeight;
+    fmtModal.style.setProperty('--panel-dx', (ahora < antes ? -22 : 22) + 'px');
     fmtModal.querySelectorAll('.js-fmt-tab').forEach(function (b) {
       var on = b.getAttribute('data-tab') === tab;
       b.classList.toggle('is-on', on);
@@ -99,8 +127,14 @@
     });
     fmtModal.querySelectorAll('.js-fmt-panel').forEach(function (p) {
       p.hidden = p.getAttribute('data-panel') !== tab;
-      p.classList.toggle('is-enter', !!animate && !p.hidden); /* fundido solo si el usuario cambia de pestaña, no al abrir */
+      p.classList.toggle('is-enter', !!animate && !p.hidden); /* solo si el usuario cambia de pestaña, no al abrir */
     });
+    moverLinea(!!animate);
+    var dif = fmtModal.offsetHeight - alto;
+    if (animate && dif && !sinMov() && window.innerWidth < 700) {
+      if (_altoAnim) _altoAnim.cancel();
+      _altoAnim = fmtModal.animate([{ transform: 'translateY(' + dif + 'px)' }, { transform: 'none' }], { duration: 420, easing: CURVA });
+    }
   }
   if (fmtModal) fmtModal.addEventListener('click', function (e) {
     var t = e.target.closest && e.target.closest('.js-fmt-tab');
@@ -121,10 +155,72 @@
         '\u2605'.repeat(n) + '\u2606'.repeat(5 - n) + '</span><span>' + escHtml(r.fecha || '') + '</span></div>' +
         '<p>' + escHtml(r.texto || '') + '</p><p class="fmt-review__alias">\u2014 ' + escHtml(r.alias || 'Cliente') + '</p></li>';
     }).join('');
+    moverLinea(false);
   }
   var fmtOptions  = fmtModal && fmtModal.querySelector('.js-fmt-options');
   var fmtConfirm  = fmtModal && fmtModal.querySelector('.js-fmt-confirm');
   var fmtFrag    = null;
+
+  /* ── Cambio de formato ────────────────────────────────────────────
+     Las fotos están en fila, como en un estante: la del perfume, el decant,
+     el de 30 y el de 100. Al elegir, el estante corre hacia ese lado. */
+  var fmtMarco = fmtImg && fmtImg.parentNode;
+  var _formatoIdx = -1; /* -1 = foto del perfume */
+  var _fotoTurno = 0;
+  var _soltarX = 0; /* dónde soltó el dedo la foto */
+  function quitarFotoVieja() {
+    fmtMarco.querySelectorAll('.fmt-modal__img-sale').forEach(function (g) { g.remove(); });
+    fmtImg.getAnimations && fmtImg.getAnimations().forEach(function (a) { if (a.id === 'estante') a.cancel(); });
+  }
+  function cambiarFoto(src, idx, desdeX) {
+    var turno = ++_fotoTurno, dir = idx >= _formatoIdx ? 1 : -1;
+    _formatoIdx = idx;
+    if (_viaje) _viaje.terminar();
+    quitarFotoVieja();
+    if (sinMov()) { fmtImg.style.transform = ''; fmtImg.src = src; return; }
+    var pre = new Image();
+    pre.src = src;
+    var mover = function () {
+      if (turno !== _fotoTurno || !fmtFrag) return;
+      var ancho = fmtMarco.offsetWidth, x = desdeX || 0;
+      var sale = document.createElement('img');
+      sale.className = 'fmt-modal__img fmt-modal__img-sale';
+      sale.alt = '';
+      sale.src = fmtImg.currentSrc || fmtImg.src;
+      fmtMarco.insertBefore(sale, fmtImg);
+      fmtImg.style.transform = '';
+      fmtImg.src = src;
+      var op = { duration: 620, easing: CURVA, fill: 'both', id: 'estante' };
+      sale.animate([
+        { transform: 'translateX(' + x + 'px)', opacity: 1 },
+        { transform: 'translateX(' + (-dir * ancho) + 'px) scale(0.82)', opacity: 0 }
+      ], op).onfinish = function () { sale.remove(); };
+      fmtImg.animate([
+        { transform: 'translateX(' + (x + dir * ancho) + 'px) scale(0.82)', opacity: 0 },
+        { transform: 'none', opacity: 1 }
+      ], op).onfinish = function () { this.cancel(); };
+    };
+    if (pre.decode) pre.decode().then(mover, mover); else mover();
+  }
+
+  /* El resaltado también es uno solo y se desliza de una fila a otra. */
+  var fmtMarca = null;
+  if (fmtOptions) {
+    fmtMarca = document.createElement('span');
+    fmtMarca.className = 'fmt-modal__marca';
+    fmtMarca.setAttribute('aria-hidden', 'true');
+    fmtOptions.insertBefore(fmtMarca, fmtOptions.firstChild);
+    fmtOptions.classList.add('tiene-marca');
+  }
+  function moverMarca(fila) {
+    if (!fila) { fmtMarca.classList.remove('is-on'); return; }
+    var primera = !fmtMarca.classList.contains('is-on');
+    if (primera) fmtMarca.style.transition = 'none';
+    fmtMarca.style.height = fila.offsetHeight + 'px';
+    fmtMarca.style.transform = 'translateY(' + fila.offsetTop + 'px)';
+    if (primera) { void fmtMarca.offsetWidth; fmtMarca.style.transition = ''; }
+    fmtMarca.classList.add('is-on');
+  }
 
   if (fmtOverlay && fmtModal) {
     fmtClose.addEventListener('click', closeFmtModal);
@@ -151,6 +247,7 @@
       fmtOptions.querySelectorAll('.fmt-option').forEach(function (o) {
         o.classList.toggle('is-selected', o.querySelector('input').checked);
       });
+      moverMarca(fmtOptions.querySelector('.is-selected'));
       fmtConfirm.disabled = false;
       fmtConfirm.textContent = 'Añadir al carrito';
       /* Cancel any pending 800px upgrade — format image takes over. */
@@ -162,28 +259,41 @@
       var fmtSrc = checked && (checked.value === '100ml' ? get100mlImage(fmtFrag) : FMT_IMAGES[checked.value]);
       if (fmtImgBadge) fmtImgBadge.hidden = isRealBottlePhoto ? true : !(fmtFrag && fmtFrag.inspo);
       if (checked && img && fmtSrc) {
-        var newSrc = fmtSrc;
         clearTimeout(_fmtImgTimer);
-        img.style.opacity = '0';
-        requestAnimationFrame(function () {
-          img.src = newSrc;
-          requestAnimationFrame(function () { img.style.opacity = '1'; });
-        });
+        cambiarFoto(fmtSrc, Array.prototype.indexOf.call(fmtOptions.querySelectorAll('input'), checked), _soltarX);
       }
     });
     fmtConfirm.addEventListener('click', function () {
       if (!fmtFrag) return;
       var selected = fmtOptions.querySelector('input:checked');
-      if (!selected) return;
+      if (!selected || fmtConfirm.classList.contains('is-listo')) return; /* un doble toque no añade dos */
       window.VencyCart.addItem(fmtFrag, selected.value);
-      closeFmtModal();
+      if (sinMov()) { closeFmtModal(); return; }
+      fmtConfirm.classList.add('is-listo');
+      fmtConfirm.textContent = 'Añadido';
+      var abierta = fmtFrag;
+      setTimeout(function () {
+        if (fmtFrag !== abierta) return; /* ya la cerraron */
+        viajeAlCarrito();
+        closeFmtModal();
+      }, 420);
     });
 
     /* Gestos táctiles (se escuchan en todo el fondo, la hoja puede quedar baja si el contenido es corto):
        arrastrar hacia abajo cierra; deslizar a los lados DENTRO de la hoja cambia de pestaña. */
     (function () {
       var sx = 0, sy = 0, dy = 0, ly = 0, lt = 0, vy = 0, top = 0, raf = 0, resetT = 0;
-      var decided = false, horiz = false, drag = false, inSheet = false;
+      var decided = false, horiz = false, drag = false, inSheet = false, enFoto = false;
+      /* Deslizar sobre la foto cambia de formato; en los extremos la foto se resiste. */
+      function vecino(dx) {
+        var ops = fmtOptions.querySelectorAll('input');
+        return ops[_formatoIdx + (dx < 0 ? 1 : -1)] || null;
+      }
+      function volverFoto() {
+        var t = fmtImg.style.transform;
+        fmtImg.style.transform = '';
+        if (t && !sinMov()) fmtImg.animate([{ transform: t }, { transform: 'none' }], { duration: 380, easing: CURVA });
+      }
       function reset() {
         clearTimeout(resetT); cancelAnimationFrame(raf); raf = 0;
         fmtModal.style.transition = ''; fmtModal.style.transform = ''; fmtModal.style.willChange = '';
@@ -198,7 +308,10 @@
       fmtOverlay.addEventListener('touchstart', function (e) {
         if (e.touches.length !== 1) return;
         clearTimeout(resetT);
+        if (_viaje) _viaje.terminar();
+        if (_altoAnim) { _altoAnim.cancel(); _altoAnim = null; }
         inSheet = !!e.target.closest('.fmt-modal');
+        enFoto = !!e.target.closest('.fmt-modal__img-wrap') && !fmtModal.querySelector('.js-fmt-panel[data-panel="formatos"]').hidden;
         sx = e.touches[0].clientX; sy = e.touches[0].clientY;
         dy = 0; ly = 0; lt = e.timeStamp; vy = 0;
         top = fmtModal.scrollTop; decided = false; horiz = false; drag = false;
@@ -216,6 +329,11 @@
             fmtModal.style.transition = 'none'; fmtOverlay.style.transition = 'none';
             fmtModal.style.willChange = 'transform';
           }
+        }
+        if (enFoto && horiz && !sinMov()) {
+          if (e.cancelable) e.preventDefault();
+          fmtImg.style.transform = 'translateX(' + (vecino(dx) ? dx : dx * 0.25) + 'px)';
+          return;
         }
         if (drag) {
           var dt = e.timeStamp - lt;
@@ -236,9 +354,19 @@
             fmtOverlay.style.transition = 'opacity ' + ms + 'ms ease-out';
             fmtModal.style.transform = 'translateY(100%)';
             fmtOverlay.style.opacity = '0';
-            closeFmtModal();
+            closeFmtModal(false, true); /* la hoja se lleva la foto con el dedo */
             resetT = setTimeout(reset, ms + 150);
           } else { reset(); } /* vuelve con la transición normal de la hoja */
+          return;
+        }
+        if (enFoto && decided && horiz) {
+          var op = vecino(dx);
+          if (op && Math.abs(dx) > 40) {
+            _soltarX = sinMov() ? 0 : dx;
+            op.checked = true;
+            op.dispatchEvent(new Event('change', { bubbles: true }));
+            _soltarX = 0;
+          } else { volverFoto(); }
           return;
         }
         if (inSheet && decided && horiz && Math.abs(dx) > 60) {
@@ -248,13 +376,133 @@
           if (next) setFmtTab(next.getAttribute('data-tab'), true);
         }
       }, { passive: true });
-      fmtOverlay.addEventListener('touchcancel', function () { drag = false; reset(); }, { passive: true });
+      fmtOverlay.addEventListener('touchcancel', function () { drag = false; reset(); if (enFoto) volverFoto(); }, { passive: true });
     })();
   }
 
-  function openFmtModal(frag) {
+  /* ── La foto viaja de la tarjeta a la ficha y vuelve ──────────────
+     Una copia vuela por encima (solo transform); la foto de la tarjeta queda
+     vacía mientras la ficha está abierta, como si fuera el mismo objeto. */
+  var _origenImg = null; /* foto de la tarjeta de donde salió */
+  var _viaje = null;     /* { terminar } mientras hay una copia en el aire */
+
+  /* Rectángulo de la foto ya pintada (object-fit: contain + padding). */
+  function rectFoto(img) {
+    var r = img.getBoundingClientRect(), cs = getComputedStyle(img);
+    var pl = parseFloat(cs.paddingLeft), pt = parseFloat(cs.paddingTop);
+    var w = r.width - pl - parseFloat(cs.paddingRight), h = r.height - pt - parseFloat(cs.paddingBottom);
+    var esc = Math.min(w / img.naturalWidth, h / img.naturalHeight);
+    var fw = img.naturalWidth * esc, fh = img.naturalHeight * esc;
+    return { left: r.left + pl + (w - fw) / 2, top: r.top + pt + (h - fh) / 2, width: fw, height: fh };
+  }
+  function enPantalla(r) {
+    return r.width > 0 && r.top + r.height > 0 && r.top < innerHeight && r.left + r.width > 0 && r.left < innerWidth;
+  }
+  function mostrarOrigen() {
+    if (_origenImg) _origenImg.style.visibility = '';
+    _origenImg = null;
+  }
+  function viajar(src, desde, hasta, ms, alTerminar) {
+    var c = document.createElement('div');
+    c.className = 'fmt-viaje';
+    c.setAttribute('aria-hidden', 'true');
+    c.style.cssText = 'left:' + hasta.left + 'px;top:' + hasta.top + 'px;width:' + hasta.width + 'px;height:' + hasta.height + 'px';
+    var im = document.createElement('img');
+    im.src = src; im.alt = '';
+    c.appendChild(im);
+    document.body.appendChild(c);
+    var hecho = false;
+    var v = { terminar: function () {
+      if (hecho) return;
+      hecho = true;
+      if (_viaje === v) _viaje = null;
+      alTerminar();
+      c.remove();
+    } };
+    _viaje = v;
+    var a = c.animate([
+      { transform: 'translate(' + (desde.left - hasta.left) + 'px,' + (desde.top - hasta.top) + 'px) scale(' + (desde.width / hasta.width) + ')' },
+      { transform: 'none' }
+    ], { duration: ms, easing: 'cubic-bezier(0.16, 1, 0.3, 1)', fill: 'both' });
+    a.onfinish = v.terminar;
+    setTimeout(v.terminar, ms + 200); /* respaldo: la foto real nunca queda oculta */
+  }
+  function viajeDeIda(img) {
+    if (!img || _sinMovimiento.matches || !img.animate || !img.complete || !img.naturalWidth || !fmtImg.naturalWidth) return;
+    var desde = rectFoto(img);
+    if (!enPantalla(desde)) return;
+    /* Mide dónde va a quedar la foto con la hoja ya quieta y la devuelve a su punto de partida. */
+    fmtModal.style.transition = 'none'; fmtModal.style.transform = 'none';
+    fmtModal.scrollTop = 0;
+    var hasta = rectFoto(fmtImg);
+    fmtModal.style.transform = '';
+    void fmtModal.offsetHeight;
+    fmtModal.style.transition = '';
+    if (!hasta.width) return;
+    _origenImg = img;
+    img.style.visibility = 'hidden';
+    fmtImg.style.visibility = 'hidden';
+    fmtModal.classList.add('is-llegando');
+    viajar(img.currentSrc || img.src, desde, hasta, 440, function () {
+      fmtImg.style.visibility = '';
+      fmtModal.classList.remove('is-llegando');
+    });
+  }
+  /* Devuelve true si la foto vuelve volando; si no, la tarjeta la recupera de una vez. */
+  function viajeDeVuelta() {
+    var img = _origenImg;
+    if (!img || _sinMovimiento.matches || !img.isConnected || !fmtImg.naturalWidth) return false;
+    if (fmtOptions.querySelector('input:checked')) return false; /* ya muestra la foto del formato, no la del perfume */
+    var desde = rectFoto(fmtImg), hasta = rectFoto(img);
+    if (!enPantalla(desde) || !enPantalla(hasta)) return false;
+    fmtImg.style.visibility = 'hidden';
+    viajar(img.currentSrc || img.src, desde, hasta, 380, function () {
+      fmtImg.style.visibility = '';
+      if (_origenImg === img) mostrarOrigen(); else img.style.visibility = '';
+    });
+    return true;
+  }
+
+  /* Al añadir, la foto cae en el carrito: el del menú en PC, la barra de abajo en el teléfono. */
+  function viajeAlCarrito() {
+    var desde = rectFoto(fmtImg);
+    if (!fmtImg.naturalWidth || !enPantalla(desde)) return;
+    var destino = document.querySelector('.js-nav-cart-count:not([hidden])');
+    var r = destino && destino.getBoundingClientRect();
+    if (!r || !r.width || !enPantalla(r)) {
+      destino = document.querySelector('.dc-tray, .js-cart-mini-tray');
+      r = { left: 28, top: innerHeight - 56, width: 36, height: 36 };
+    }
+    var c = document.createElement('div'), im = document.createElement('img');
+    c.className = 'fmt-viaje fmt-viaje--carrito';
+    c.setAttribute('aria-hidden', 'true');
+    c.style.cssText = 'left:' + desde.left + 'px;top:' + desde.top + 'px;width:' + desde.width + 'px;height:' + desde.height + 'px';
+    im.src = fmtImg.currentSrc || fmtImg.src; im.alt = '';
+    c.appendChild(im);
+    document.body.appendChild(c);
+    var esc = 34 / desde.width;
+    var x = r.left + r.width / 2 - desde.left - 17, y = r.top + r.height / 2 - desde.top - desde.height * esc / 2;
+    /* Dos ejes con curvas distintas: la foto cae en arco. */
+    c.animate([{ transform: 'none' }, { transform: 'translateX(' + x + 'px)' }], { duration: 560, easing: 'cubic-bezier(0.3, 0, 0.3, 1)', fill: 'both' });
+    var a = im.animate([
+      { transform: 'none', opacity: 1 },
+      { opacity: 1, offset: 0.8 },
+      { transform: 'translateY(' + y + 'px) scale(' + esc + ')', opacity: 0 }
+    ], { duration: 560, easing: 'cubic-bezier(0.55, 0, 0.45, 1)', fill: 'both' });
+    a.onfinish = function () {
+      c.remove();
+      if (destino && destino.classList.contains('js-nav-cart-count')) {
+        destino.animate([{ transform: 'scale(1.45)' }, { transform: 'none' }], { duration: 480, easing: CURVA });
+      }
+    };
+    setTimeout(function () { c.remove(); }, 800);
+  }
+
+  function openFmtModal(frag, origenImg) {
     if (!fmtOverlay || !fmtModal || !fmtImg || !fmtName || !fmtOptions) return;
     /* Cancel any in-flight timers / upgrade from a previous open. */
+    if (_viaje) _viaje.terminar();
+    mostrarOrigen();
     clearTimeout(_fmtImgTimer);
     if (_fmtTransitionHandler) {
       fmtImg.removeEventListener('transitionend', _fmtTransitionHandler);
@@ -353,9 +601,21 @@
     fmtOptions.querySelectorAll('input').forEach(function (r) { r.checked = false; });
     fmtOptions.querySelectorAll('.fmt-option').forEach(function (o) { o.classList.remove('is-selected'); });
     fmtConfirm.disabled = true;
+    fmtConfirm.classList.remove('is-listo');
     fmtConfirm.textContent = 'Elegí un formato';
+    _fotoTurno++; _formatoIdx = -1;
+    quitarFotoVieja();
+    fmtImg.style.transform = '';
+    moverMarca(null);
+    /* El contenido entra por partes, detrás de la foto. */
+    clearTimeout(_entradaTimer);
+    fmtModal.classList.remove('is-entrando');
+    void fmtModal.offsetWidth;
+    fmtModal.classList.add('is-entrando');
+    _entradaTimer = setTimeout(function () { fmtModal.classList.remove('is-entrando'); }, 900);
     _fmtTrigger = document.activeElement;
     fmtModal.style.transition = ''; fmtModal.style.transform = ''; fmtOverlay.style.transition = ''; fmtOverlay.style.opacity = ''; /* limpia restos de un arrastre previo */
+    viajeDeIda(origenImg);
     fmtOverlay.classList.add('is-open');
     /* El gesto/botón "atrás" del celular cierra el modal en vez de salir de la página. */
     if (!_fmtHist) { history.pushState({ vencyFmt: 1 }, ''); _fmtHist = true; }
@@ -363,9 +623,12 @@
   }
 
   var _fmtHist = false;
+  var _entradaTimer = null;
   /* fromPop === true: cierre disparado por "atrás" (la entrada de historial ya se quitó). */
-  function closeFmtModal(fromPop) {
+  function closeFmtModal(fromPop, sinViaje) {
     if (!fmtOverlay) return;
+    if (_viaje) _viaje.terminar();
+    if (sinViaje || !viajeDeVuelta()) mostrarOrigen();
     if (_upgradeImg) { _upgradeImg.onload = _upgradeImg.onerror = null; _upgradeImg = null; }
     fmtOverlay.classList.remove('is-open');
     fmtFrag = null;
@@ -927,6 +1190,18 @@
     if (clearBtn) { clearBtn.hidden = count === 0; }
   }
 
+  /* Al filtrar, las tarjetas que quedan a la vista entran en ola corta. */
+  function olaTarjetas() {
+    if (sinMov()) return;
+    var n = 0, lista = document.querySelectorAll('.cat-entry:not(.cat-entry--hidden)');
+    for (var i = 0; i < lista.length && n < 12; i++) {
+      var r = lista[i].getBoundingClientRect();
+      if (!enPantalla(r)) { if (n) break; continue; }
+      lista[i].animate([{ opacity: 0, transform: 'translateY(14px)' }, { opacity: 1, transform: 'none' }],
+        { duration: 480, delay: n++ * 30, easing: CURVA, fill: 'backwards' });
+    }
+  }
+
   function clearFilters() {
     filters.cat    = 'todos';
     filters.gender = 'todos';
@@ -939,6 +1214,7 @@
     });
     updateFilterBadge();
     render();
+    olaTarjetas();
   }
 
   function wireClearBtn() {
@@ -963,6 +1239,7 @@
         });
         updateFilterBadge();
         render();
+        olaTarjetas();
       });
     });
   }
@@ -1133,7 +1410,7 @@
         phrase:   card.dataset.fragrancePhrase || '',
         gender:   card.dataset.gender || null,
         vencyCat: card.dataset.cat || null
-      });
+      }, e.isTrusted ? btn.querySelector('.cat-entry__img') : null); /* abierta por enlace (#id): la página aún se está moviendo */
     }
   });
 
