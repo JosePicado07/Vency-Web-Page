@@ -629,3 +629,8 @@
   outline: 2px solid var(--volcanic-ink);
   outline-offset: 3px;
 }
+
+/* Pie de página corto: deja libre el lugar del botón de WhatsApp en teléfono */
+@media (max-width: 767px) {
+  .footer { padding-bottom: 5.75rem; }
+}

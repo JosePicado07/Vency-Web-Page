@@ -216,12 +216,14 @@
 
     var hasTray = selection.length > 0 || bottles.length > 0;
     document.body.classList.toggle('has-tray', hasTray);
-    if (hasTray) {
-      requestAnimationFrame(function () {
-        document.documentElement.style.setProperty('--tray-h', tray.offsetHeight + 'px');
-      });
-    }
+    if (hasTray) requestAnimationFrame(measureTray);
   }
+
+  /* Los botones flotantes se apoyan en esta medida; también cambia al girar el teléfono. */
+  function measureTray() {
+    document.documentElement.style.setProperty('--tray-h', tray.offsetHeight + 'px');
+  }
+  if ('ResizeObserver' in window) new ResizeObserver(measureTray).observe(tray);
 
   function updateBlocks() {
     getFragranceBlocks().forEach(function (block) {
