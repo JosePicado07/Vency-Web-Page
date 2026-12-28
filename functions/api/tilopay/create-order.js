@@ -3,6 +3,7 @@
  * Body: {
  *   items:    [{ id, format: 'decant' | '30ml' | '100ml', quantity }],
  *   delivery: 'domicilio' | 'local',
+ *   codigo?:  código de descuento,
  *   customer: { name, email, phone? }
  * }
  * Returns: { orderId, amount, currency, url } — `url` es la página de pago de Tilopay.
@@ -49,7 +50,7 @@ export async function onRequestPost(context) {
   let priced;
   try {
     const lines = parseItems(body.items);
-    priced = await priceOrder(lines, body.delivery, env.VENCY_CATALOG);
+    priced = await priceOrder(lines, body.delivery, env.VENCY_CATALOG, body.codigo);
   } catch (e) {
     if (e instanceof CatalogError) {
       const status = e.code === 'unavailable' ? 409 : 400;

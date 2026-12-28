@@ -650,14 +650,21 @@
     '100ml-disenador-hombre': 'assets/images/formats/frasco-100ml-disenador-hombre.webp?v=3'
   };
 
-  /* ── Liquidación ──
-   * El admin enciende un descuento por perfume, hasta una fecha. Todos los
-   * precios que ve o paga el cliente salen de aquí; el servidor hace la misma
-   * cuenta en functions/_lib/liquidacion.js. Se guarda una copia para que el
-   * precio sea el correcto desde el primer instante de la página siguiente. */
-  var LIQ_KEY = 'vency_liquidacion';
-  var _liq = {};
-  try { _liq = JSON.parse(localStorage.getItem(LIQ_KEY)) || {}; } catch (e) { /* sin almacenamiento */ }
+  /* ── Descuentos ──
+   * Tres orígenes, todos con fecha final y manejados desde el admin: la
+   * liquidación de un perfume, las campañas (toda la tienda o una temporada) y
+   * los códigos. No se suman: a cada perfume le toca el mayor.
+   * Todos los precios que ve o paga el cliente salen de aquí; el servidor hace
+   * la misma cuenta en functions/_lib/campanas.js y liquidacion.js. Se guarda
+   * una copia para que el precio sea el correcto desde el primer instante de la
+   * página siguiente. */
+  var DESC_KEY = 'vency_descuentos';
+  var _d = { liq: {}, items: [], codigo: null, hayCodigos: false };
+  try { _d = Object.assign(_d, JSON.parse(localStorage.getItem(DESC_KEY))); } catch (e) { /* sin almacenamiento */ }
+
+  function vigente(x) { /* hora de Costa Rica */
+    return x && x.hasta >= new Date(Date.now() - 6 * 3600000).toISOString().slice(0, 10) ? x : null;
+  }
 
   function precioLista(fmt, tier) {
     var tbl = root.VENCY_PRICES[fmt === 'decant' ? 'decant' : fmt === '30ml' ? 'b30' : 'b100'];
@@ -666,30 +673,41 @@
 
   root.VencyPrecio = {
     lista: precioLista,
-    /* { pct, hasta } si está en liquidación hoy (hora de Costa Rica), o null. */
+    /* { pct, hasta } si está en liquidación hoy, o null. */
     liq: function (id) {
-      var l = Object.prototype.hasOwnProperty.call(_liq, id) ? _liq[id] : null;
-      return l && l.hasta >= new Date(Date.now() - 6 * 3600000).toISOString().slice(0, 10) ? l : null;
+      return vigente(Object.prototype.hasOwnProperty.call(_d.liq, id) ? _d.liq[id] : null);
     },
-    rebajar: function (precio, l) { return l ? Math.floor(precio * (100 - l.pct) / 10000) * 100 : precio; },
-    unidad: function (id, fmt, tier) { return this.rebajar(precioLista(fmt, tier), this.liq(id)); },
-    /* Precio para mostrar: con liquidación, el anterior tachado y el nuevo. */
+    /* Campañas vigentes que se aplican solas: { nombre, pct, hasta, ambito, ids }. */
+    campanas: function () { return _d.items.filter(vigente); },
+    codigo: function () { return vigente(_d.codigo); },
+    hayCodigos: function () { return _d.hayCodigos; },
+    /* El mejor descuento de un perfume: { pct, hasta, nombre, ids? } o null. */
+    desc: function (id, sinCodigo) {
+      var l = this.liq(id), mejor = l && { pct: l.pct, hasta: l.hasta, nombre: 'Liquidación' };
+      this.campanas().concat(sinCodigo ? [] : this.codigo() || []).forEach(function (c) {
+        if ((!c.ids || c.ids.indexOf(id) !== -1) && (!mejor || c.pct > mejor.pct)) mejor = c;
+      });
+      return mejor;
+    },
+    rebajar: function (precio, d) { return d ? Math.floor(precio * (100 - d.pct) / 10000) * 100 : precio; },
+    unidad: function (id, fmt, tier, sinCodigo) { return this.rebajar(precioLista(fmt, tier), this.desc(id, sinCodigo)); },
+    /* Precio para mostrar: con descuento, el anterior tachado y el nuevo. */
     html: function (id, fmt, tier) {
       var antes = precioLista(fmt, tier), ahora = this.unidad(id, fmt, tier);
       if (ahora === antes) return root.fmtCRC(antes);
       return '<s class="precio-antes"><span class="sr-only">Precio anterior </span>' + root.fmtCRC(antes) + '</s> ' +
-        '<span class="precio-ahora"><span class="sr-only">Precio en liquidación </span>' + root.fmtCRC(ahora) + '</span>';
+        '<span class="precio-ahora"><span class="sr-only">Precio rebajado </span>' + root.fmtCRC(ahora) + '</span>';
     },
     /* Total de los decants del carrito y cuánto se ahorra frente al precio por unidad.
-     * Cada 3 del mismo nivel valen el precio de set; los que están en liquidación
+     * Cada 3 del mismo nivel valen el precio de set; los rebajados
      * salen del set cuando eso le conviene al cliente. */
-    decants: function (sel) {
-      var self = this, porNivel = {}, lista = 0, total = 0, conLiq = false;
+    decants: function (sel, sinCodigo) {
+      var self = this, porNivel = {}, lista = 0, total = 0, conDesc = false;
       sel.forEach(function (s) {
         var t = s.type || s.cat || 'vency';
-        (porNivel[t] = porNivel[t] || []).push(self.unidad(s.id, 'decant', t));
+        (porNivel[t] = porNivel[t] || []).push(self.unidad(s.id, 'decant', t, sinCodigo));
         lista += precioLista('decant', t);
-        if (self.liq(s.id)) conLiq = true;
+        if (self.desc(s.id, sinCodigo)) conDesc = true;
       });
       Object.keys(porNivel).forEach(function (t) {
         var u = porNivel[t].sort(function (a, b) { return a - b; });
@@ -703,26 +721,50 @@
         }
         total += mejor;
       });
-      return { total: total, ahorro: lista - total, conLiq: conLiq };
+      return { total: total, ahorro: lista - total, conDesc: conDesc };
+    },
+    /* Cuánto rebaja el código este carrito. 0 si ya tenía un precio igual o mejor. */
+    ahorroCodigo: function (sel, frascos) {
+      var self = this;
+      return frascos.reduce(function (s, b) {
+        return s + (b.qty || 1) * (self.unidad(b.id, b.fmt, b.type, true) - self.unidad(b.id, b.fmt, b.type));
+      }, this.decants(sel, true).total - this.decants(sel).total);
     },
     /* Para el texto del pedido: que quien lo recibe sepa por qué el precio es menor. */
-    nota: function (id) { var l = this.liq(id); return l ? ' (liquidación −' + l.pct + '%)' : ''; },
+    nota: function (id) {
+      var d = this.desc(id);
+      return d ? ' (' + (d.codigo ? 'código ' + d.codigo : d.nombre) + ' −' + d.pct + '%)' : '';
+    },
     fecha: function (iso) {
       return new Date(iso + 'T12:00:00').toLocaleDateString('es-CR', { day: 'numeric', month: 'long', year: 'numeric' });
     },
-    /* Reemplaza las liquidaciones conocidas (respuesta del servidor). */
-    usar: function (items) {
-      _liq = items || {};
-      try { localStorage.setItem(LIQ_KEY, JSON.stringify(_liq)); } catch (e) {}
+    /* Cambia parte de lo conocido ({ liq } o { items, codigo, hayCodigos }) y repinta si hubo cambios. */
+    usar: function (cambios) {
+      var antes = JSON.stringify(_d);
+      _d = Object.assign({}, _d, cambios);
+      if (JSON.stringify(_d) === antes) return;
+      try { localStorage.setItem(DESC_KEY, JSON.stringify(_d)); } catch (e) {}
       actualizarPreciosGuardados();
       root.dispatchEvent(new CustomEvent('vency-cart-update'));
     },
-    refrescar: function () {
-      return fetch('/api/catalog-liquidacion', { cache: 'no-store' })
-        .then(function (r) { if (!r.ok) throw r; return r.json(); })
-        .then(function (d) { if (JSON.stringify(d.items) !== JSON.stringify(_liq)) root.VencyPrecio.usar(d.items); })
-        .catch(function () { /* sin conexión: sigue la copia, que vence por fecha */ });
-    }
+    /* Pide lo vigente al servidor. Sin conexión sigue la copia, que vence por fecha. */
+    refrescar: function (codigo) {
+      var self = this, c = codigo || (_d.codigo && _d.codigo.codigo);
+      function pedir(url) {
+        return fetch(url, { cache: 'no-store' }).then(function (r) { if (!r.ok) throw r; return r.json(); });
+      }
+      return Promise.all([
+        pedir('/api/catalog-liquidacion').then(function (d) { return { liq: d.items }; }).catch(function () { return {}; }),
+        pedir('/api/campanas' + (c ? '?codigo=' + encodeURIComponent(c) : '')).catch(function () { return null; })
+      ]).then(function (r) {
+        /* Un código nuevo que no sirve no quita el que ya estaba puesto. */
+        var nuevo = r[1] || {}, falla = codigo && !(r[1] && r[1].codigo);
+        if (falla) nuevo = { items: nuevo.items || _d.items };
+        self.usar(Object.assign(r[0], nuevo));
+        return !codigo ? null : falla ? (r[1] ? 'invalido' : 'sin-conexion') : 'ok';
+      });
+    },
+    quitarCodigo: function () { this.usar({ codigo: null }); }
   };
 
   /* El carrito guarda el precio de cada frasco. Si los precios cambiaron desde
@@ -747,7 +789,8 @@
     } catch (e) { /* carrito dañado o sin almacenamiento */ }
   }
   actualizarPreciosGuardados();
-  root.VencyPrecio.listo = root.VencyPrecio.refrescar();
+  /* Un enlace con ?codigo=NAVIDAD deja el código puesto. */
+  root.VencyPrecio.listo = root.VencyPrecio.refrescar(new URLSearchParams(location.search).get('codigo') || '');
 
   root.VencyCart = {
     KEY: 'vency_cart_v1',

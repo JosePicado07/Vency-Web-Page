@@ -317,7 +317,7 @@
     /* hint — bundle nudge when partial */
     var trayHint = tray.querySelector('.js-tray-hint');
     if (trayHint) {
-      if (decantPartial() && !P.decants(selection).conLiq) {
+      if (decantPartial() && !P.decants(selection).conDesc) {
         var r = 3 - dCount;
         trayHint.textContent = 'Añadí ' + r + (r === 1 ? ' más' : ' más') + ' y armá el set' +
           (selection.every(function (s) { return tierOf(s) === tierOf(selection[0]); }) ? ' por ' + colones(setForType(tierOf(selection[0]))) : '');
@@ -330,14 +330,15 @@
     /* shipping nudge */
     if (trayShipNudge) {
       var _ct = cartTotal();
+      var _envio = _ct + P.ahorroCodigo(selection, bottles); // un código no quita el envío gratis
       var _isPickup = getSelectedDelivery() === 'local';
       if (_ct <= 0 || _isPickup) {
         trayShipNudge.hidden = true;
-      } else if (_ct >= FREE_SHIP_THRESHOLD) {
+      } else if (_envio >= FREE_SHIP_THRESHOLD) {
         trayShipNudge.innerHTML = '🚚 Envío gratis incluido en este pedido.';
         trayShipNudge.hidden = false;
       } else {
-        trayShipNudge.innerHTML = 'Agregá <strong>' + colones(FREE_SHIP_THRESHOLD - _ct) + '</strong> más y tenés envío gratis.';
+        trayShipNudge.innerHTML = 'Agregá <strong>' + colones(FREE_SHIP_THRESHOLD - _envio) + '</strong> más y tenés envío gratis.';
         trayShipNudge.hidden = false;
       }
     }

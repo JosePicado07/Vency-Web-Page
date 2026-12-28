@@ -95,7 +95,9 @@
   function bottlesPrice()  { return state.bottles.reduce(function (s, b) { return s + b.price * (b.qty || 1); }, 0); }
   function subtotal()      { return decantPrice() + bottlesPrice(); }
   function isDelivery()    { var r = document.querySelector('.js-delivery-radio:checked'); return !r || r.value !== 'local'; }
-  function shippingFee()   { return isDelivery() && subtotal() < FREE_SHIP_THRESHOLD ? SHIPPING_FEE : 0; }
+  /* Un código no quita el envío gratis: cuenta el subtotal sin él. */
+  function paraEnvio()     { return subtotal() + P.ahorroCodigo(state.selection, state.bottles); }
+  function shippingFee()   { return isDelivery() && paraEnvio() < FREE_SHIP_THRESHOLD ? SHIPPING_FEE : 0; }
   function total()         { return subtotal() + shippingFee(); }
 
   function selectionGrouped() {
@@ -187,6 +189,55 @@
   var tpEmail    = document.getElementById('js-tp-email');
   var tpPhone    = document.getElementById('js-tp-phone');
 
+  // ─── Código de descuento ───────────────────────────────────────────────
+  var codBox    = document.getElementById('js-codigo');
+  var codAbrir  = document.getElementById('js-codigo-abrir');
+  var codForm   = document.getElementById('js-codigo-form');
+  var codInput  = document.getElementById('js-codigo-input');
+  var codMsg    = document.getElementById('js-codigo-msg');
+  var codQuitar = document.getElementById('js-codigo-quitar');
+  var codError  = '';
+
+  function renderCodigo() {
+    var c = P.codigo();
+    var abierto = codAbrir.getAttribute('aria-expanded') === 'true';
+    codBox.hidden = !c && !codError && !P.hayCodigos();
+    codAbrir.hidden = !!c || abierto;
+    codForm.hidden = !!c || !abierto;
+    codQuitar.hidden = !c;
+    codMsg.classList.toggle('carrito__codigo-msg--error', !!codError);
+    if (codError || !c) { codMsg.textContent = codError; return; }
+    var ahorro = P.ahorroCodigo(state.selection, state.bottles);
+    codMsg.textContent = 'Código ' + c.codigo + ' (' + c.pct + '%): ' + (ahorro > 0
+      ? 'ahorrás ' + colones(ahorro) + '. Válido hasta el ' + P.fecha(c.hasta) + '.'
+      : 'no cambia este carrito, porque ya tiene un precio igual o mejor o no incluye estos perfumes.');
+  }
+  codAbrir.addEventListener('click', function () {
+    codAbrir.setAttribute('aria-expanded', 'true');
+    renderCodigo();
+    codInput.focus();
+  });
+  codInput.addEventListener('input', function () { if (codError) { codError = ''; renderCodigo(); } });
+  codForm.addEventListener('submit', function (e) {
+    e.preventDefault();
+    var btn = codForm.querySelector('button');
+    btn.disabled = true;
+    P.refrescar(codInput.value.trim()).then(function (r) {
+      btn.disabled = false;
+      codError = r === 'ok' ? '' : r === 'invalido'
+        ? 'Ese código no existe o ya no está vigente. Revisá cómo está escrito.'
+        : 'No pudimos revisar el código. Intentá de nuevo.';
+      if (r === 'ok') codInput.value = '';
+      load(); render();
+    });
+  });
+  codQuitar.addEventListener('click', function () {
+    P.quitarCodigo();
+    codAbrir.setAttribute('aria-expanded', 'false');
+    load(); render();
+    codAbrir.focus();
+  });
+
   // ─── Render ────────────────────────────────────────────────────────────
   function renderItems() {
     var focusId = null, focusFmt = null, focusCls = null;
@@ -216,7 +267,7 @@
       var _dec = P.decants(state.selection);
       var setHeader = _rem === 0
         ? '<span class="carrito__item-meta">Set' + (_sets > 1 ? 's ' + _sets : '') + ' completo' + (_sets > 1 ? 's' : '') + ' · ahorrás ' + colones(_dec.ahorro) + '</span>'
-        : _dec.conLiq ? ''
+        : _dec.conDesc ? ''
         : '<span class="carrito__item-meta">' + (3 - _rem) + ' más para ' + (_sets > 0 ? 'otro ' : 'el ') + 'set' + (_isSingleType ? ' (' + colones(setForType(_typeKeys[0])) + ' los 3)' : '') + '</span>';
       lines.push(
         '<div class="carrito__group">' +
@@ -321,6 +372,7 @@
     if (empty) return;
 
     renderItems();
+    renderCodigo();
     var _sub  = subtotal();
     var _ship = shippingFee();
     var grand = _sub + _ship;
@@ -339,8 +391,8 @@
         var _nKeys = Object.keys(_nGroups);
         var _nSingleType = _nKeys.length === 1;
         var _nDec = P.decants(state.selection);
-        // Con liquidación, tres decants pueden valer menos que el set: no se invita a completarlo.
-        nudgeEl.hidden = _nDec.conLiq && _rem2 !== 0;
+        // Con descuento, tres decants pueden valer menos que el set: no se invita a completarlo.
+        nudgeEl.hidden = _nDec.conDesc && _rem2 !== 0;
         if (_rem2 === 0) {
           nudgeEl.innerHTML = (_sets2 > 1 ? _sets2 + ' sets completos' : 'Set completo') + ' · ahorrás <strong>' + colones(_nDec.ahorro) + '</strong>.';
         } else {
@@ -354,12 +406,12 @@
     if (shipNudgeEl) {
       if (!isDelivery()) {
         shipNudgeEl.hidden = true;
-      } else if (_sub >= FREE_SHIP_THRESHOLD) {
+      } else if (paraEnvio() >= FREE_SHIP_THRESHOLD) {
         shipNudgeEl.hidden = false;
         shipNudgeEl.textContent = 'Envío gratis incluido en este pedido.';
       } else {
         shipNudgeEl.hidden = false;
-        shipNudgeEl.innerHTML = 'Añadí <strong>' + colones(FREE_SHIP_THRESHOLD - _sub) + '</strong> más para envío gratis.';
+        shipNudgeEl.innerHTML = 'Añadí <strong>' + colones(FREE_SHIP_THRESHOLD - paraEnvio()) + '</strong> más para envío gratis.';
       }
     }
 
@@ -613,6 +665,7 @@
   var TP_POLL_MS = 3000, TP_POLL_MAX = 40; // ~2 minutos
   var TP_ERRORS = {
     unavailable:      'Algún artículo ya no está disponible. Revisá tu carrito.',
+    invalid_code:     'El código de descuento ya no está vigente. Quitalo e intentá de nuevo.',
     unknown_product:  'Algún artículo ya no está en el catálogo. Quitalo e intentá de nuevo.',
     invalid_customer: 'Revisá tu nombre y correo.',
     payments_not_configured: 'El pago con tarjeta no está disponible en este momento.',
@@ -657,6 +710,7 @@
           body: JSON.stringify({
             items: tilopayItems(),
             delivery: isDelivery() ? 'domicilio' : 'local',
+            codigo: P.codigo() ? P.codigo().codigo : undefined,
             customer: customer
           })
         });

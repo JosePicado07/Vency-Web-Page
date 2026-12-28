@@ -819,18 +819,21 @@
   .fmt-tab { transition: none; }
 }
 
-/* Liquidación: franja oscura en la tarjeta, precio anterior tachado junto al nuevo y fecha en la ficha */
+/* Descuentos: franja oscura en la tarjeta, precio anterior tachado junto al nuevo y fecha en la ficha */
 .cat-entry__tag--liq { background: var(--volcanic-ink); }
 .cat-entry__precio {
   display: block; margin-top: 0.25rem; text-align: center;
   font-family: 'Manrope', sans-serif; font-size: 0.72rem; letter-spacing: 0; text-transform: none; color: var(--ink-muted);
 }
 .cat-entry__precio .precio-antes, .cat-entry__precio .precio-ahora { white-space: nowrap; }
-.cat-entry--liq .cat-entry__img-wrap { padding-top: 1.7rem; } /* la franja no tapa el frasco */
+.cat-entry--franja .cat-entry__img-wrap { padding-top: 1.7rem; } /* la franja no tapa el frasco */
 .fmt-option__price .precio-antes { display: block; text-align: right; font-size: 0.78rem; font-weight: 400; }
 .fmt-liq { font-family: 'Manrope', sans-serif; font-size: 0.78rem; color: var(--ink-muted); margin: 0.75rem 0 0.9rem; }
 .cat-filters__liq.is-active { background: var(--volcanic-ink); border-color: var(--volcanic-ink); color: var(--botanical-parchment); }
 .cat-filters__liq[hidden] { display: none; }
+.js-cat-campanas { margin-bottom: 0.9rem; }
+.cat-filters__badge[hidden] { display: none; }
+.cat-campana { font-family: 'Manrope', sans-serif; font-size: 0.8rem; line-height: 1.5; color: var(--volcanic-ink); margin: 0.75rem 0 0; padding-left: 0.75rem; border-left: 2px solid var(--warm-ochre); }
 @media (max-width: 640px) { /* la búsqueda baja a su propia línea para no quedar aplastada */
   .cat-filters__inner:has(.cat-filters__liq:not([hidden])) { flex-wrap: wrap; }
   .cat-filters__liq:not([hidden]) ~ .cat-filters__search { order: 1; flex: 1 0 100%; }

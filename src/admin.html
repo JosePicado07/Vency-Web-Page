@@ -265,6 +265,28 @@
     .sol-seg__btn { border: 0; background: #fff; font: inherit; font-size: .74rem; font-weight: 600; padding: .5rem .8rem; min-height: 40px; cursor: pointer; color: #4a463d; white-space: nowrap; }
     .sol-seg__btn.is-on { background: #9c5b2e; color: #fff; }
     @media (max-width: 480px) { .sol-seg { grid-template-columns: repeat(2, 1fr); width: 100%; } }
+    .sol-camp { border-bottom: 1px solid var(--border); padding: 0 1rem; }
+    .sol-camp > summary { display: flex; align-items: center; justify-content: space-between; min-height: 52px; cursor: pointer; list-style: none; }
+    .sol-camp > summary::-webkit-details-marker { display: none; }
+    .sol-camp:not([open]) > summary .sol-add-chevron { transform: rotate(-90deg); }
+    .sol-camp__cuerpo { display: grid; gap: 1rem; padding-bottom: 1.25rem; }
+    .sol-camp__form { display: grid; gap: .8rem; padding: .9rem; border: 1px solid #e0dacb; border-radius: 10px; background: #faf6ec; }
+    .sol-camp__form h3 { margin: 0; font-size: .9rem; color: var(--volcanic-ink); }
+    .sol-camp__fechas { display: flex; flex-wrap: wrap; gap: .4rem; }
+    .sol-camp__fechas .sol-btn { text-transform: none; letter-spacing: 0; }
+    .sol-camp__form .sol-add-row--2col { grid-template-columns: 1fr 1fr; }
+    .sol-camp__form .sol-add-input { min-height: 44px; min-width: 0; background: #fff; }
+    .sol-camp__form [name=codigo], #js-venta-codigo-input { text-transform: uppercase; }
+    .sol-camp__error { margin: 0; font-size: .8rem; color: var(--state-error); }
+    .sol-camp__error:empty { display: none; }
+    .sol-camp__item { display: grid; gap: .25rem; padding: .8rem 0; border-top: 1px solid var(--border); }
+    .sol-camp__top { display: flex; align-items: center; justify-content: space-between; gap: .75rem; font-size: .9rem; color: var(--volcanic-ink); }
+    .sol-camp__datos { font-size: .78rem; color: var(--ink-muted); }
+    .sol-camp__acc { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .35rem; }
+    .venta-codigo { display: flex; align-items: center; gap: .5rem; margin: .5rem 0 0; }
+    .venta-codigo input { flex: 1; min-width: 0; }
+    .venta-codigo__msg { margin: .3rem 0 0; font-size: .78rem; color: var(--ink-muted); }
+    .venta-codigo__msg:empty { display: none; }
     .sol-liq { display: grid; gap: .65rem; margin-top: .3rem; }
     .sol-liq[hidden] { display: none; }
     .sol-liq__fecha { display: flex; align-items: center; justify-content: space-between; gap: .75rem; font-size: .8rem; font-weight: 600; }
@@ -678,6 +700,47 @@
     <!-- Catálogo panel -->
     <div id="js-mode-solicitudes" role="tabpanel" aria-labelledby="js-mode-tab-solicitudes" hidden>
 
+      <!-- Campañas y códigos de descuento -->
+      <details class="sol-camp" id="js-campanas">
+        <summary><h2 class="sol-add-title">Campañas y códigos</h2>
+          <svg class="sol-add-chevron" width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="M3 5.5l4 4 4-4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </summary>
+        <div class="sol-camp__cuerpo">
+          <form class="sol-camp__form" id="js-camp-form" novalidate>
+            <h3 id="js-camp-titulo">Nueva campaña</h3>
+            <div class="sol-camp__fechas" id="js-camp-fechas" role="group" aria-label="Llenar con una fecha comercial"></div>
+            <div class="sol-add-row sol-add-row--2col">
+              <div class="sol-add-field"><label class="sol-add-label" for="camp-nombre">Nombre</label>
+                <input class="sol-add-input" id="camp-nombre" name="nombre" type="text" maxlength="40" placeholder="Ej: Navidad" autocomplete="off"></div>
+              <div class="sol-add-field"><label class="sol-add-label" for="camp-pct">Descuento</label>
+                <select class="sol-add-input" id="camp-pct" name="pct">
+                  <option value="10">10%</option><option value="15">15%</option><option value="20" selected>20%</option><option value="25">25%</option>
+                  <option value="30">30%</option><option value="40">40%</option><option value="50">50%</option>
+                </select></div>
+            </div>
+            <div class="sol-add-row sol-add-row--2col">
+              <div class="sol-add-field"><label class="sol-add-label" for="camp-desde">Primer día</label>
+                <input class="sol-add-input" id="camp-desde" name="desde" type="date"></div>
+              <div class="sol-add-field"><label class="sol-add-label" for="camp-hasta">Último día</label>
+                <input class="sol-add-input" id="camp-hasta" name="hasta" type="date"></div>
+            </div>
+            <div class="sol-add-field"><label class="sol-add-label" for="camp-ambito">Aplica a</label>
+              <select class="sol-add-input" id="camp-ambito" name="ambito">
+                <option value="todo">Toda la tienda</option>
+                <option value="verano">Perfumes con la etiqueta Verano</option>
+                <option value="invierno">Perfumes con la etiqueta Invierno</option>
+              </select></div>
+            <div class="sol-add-field"><label class="sol-add-label" for="camp-codigo">Código (opcional)</label>
+              <input class="sol-add-input" id="camp-codigo" name="codigo" type="text" maxlength="20" placeholder="Ej: NAVIDAD20" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-describedby="camp-codigo-ayuda">
+              <span class="sol-sec__hint" id="camp-codigo-ayuda">Sin código, el descuento lo ven todos. Con código, solo quien lo escribe en el carrito. Los descuentos no se suman: el cliente paga el precio más bajo.</span></div>
+            <p class="sol-camp__error" id="js-camp-error" role="alert"></p>
+            <button class="sol-add-submit" type="submit">Guardar campaña</button>
+            <button class="sol-btn sol-btn--edit" id="js-camp-cancelar" type="button" hidden>Cancelar edición</button>
+          </form>
+          <div id="js-camp-lista"></div>
+        </div>
+      </details>
+
       <!-- Add new fragrance form -->
       <section class="sol-add-section">
         <div class="sol-add-head" id="js-add-head" role="button" tabindex="0" aria-expanded="true">
@@ -819,6 +882,12 @@
         <label class="sr-only" for="js-nota">Cliente o nota (opcional)</label>
         <input class="admin-panel__note" id="js-nota" type="text"
                placeholder="Cliente o nota (opcional)" maxlength="80" autocomplete="off">
+        <form class="venta-codigo" id="js-venta-codigo">
+          <label class="sr-only" for="js-venta-codigo-input">Código de descuento</label>
+          <input class="admin-panel__note" id="js-venta-codigo-input" type="text" placeholder="Código de descuento" maxlength="20" autocomplete="off" autocapitalize="characters" spellcheck="false">
+          <button class="sol-btn sol-btn--edit" type="submit">Aplicar</button>
+        </form>
+        <p class="venta-codigo__msg" id="js-venta-codigo-msg" role="status"></p>
         <div class="admin-panel__footer">
           <span class="admin-panel__total" id="js-panel-total">&#8353;0</span>
           <button class="admin-panel__register" id="js-register" type="button" disabled>Confirmar</button>

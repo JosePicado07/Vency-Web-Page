@@ -7,7 +7,8 @@
  * si no coinciden, el cliente verá un total y se le cobrará este.
  */
 import { PRODUCT_TIERS } from './catalog-products.js';
-import { leerVigentes, rebajar, totalDecants } from './liquidacion.js';
+import { rebajar, totalDecants } from './liquidacion.js';
+import { leerDescuentos } from './campanas.js';
 
 export const CURRENCY = 'CRC';
 
@@ -75,37 +76,42 @@ export async function resolveTier(id, kv, cache) {
 /**
  * Calcula el total con las mismas reglas que el carrito:
  * decants agrupados por nivel (cada 3 del mismo nivel = precio de set),
- * frascos a precio unitario, liquidación vigente aplicada, envío ₡2.500 a domicilio bajo ₡30.000.
+ * frascos a precio unitario, mejor descuento vigente aplicado (liquidación, campaña o código),
+ * envío ₡2.500 a domicilio bajo ₡30.000. Un código no quita el envío gratis: cuenta el subtotal sin él.
  */
-export async function priceOrder(lines, delivery, kv) {
+export async function priceOrder(lines, delivery, kv, codigo) {
   if (delivery !== 'domicilio' && delivery !== 'local') throw new CatalogError('invalid_delivery');
 
   const unavailable = new Set(kv ? JSON.parse((await kv.get('unavailable')) || '[]') : []);
-  const liquidacion = await leerVigentes(kv);
+  const descuentos = await leerDescuentos(kv, codigo);
+  if (!descuentos.codigoValido) throw new CatalogError('invalid_code');
   const cache = {};
   const priced = [];
-  const decantsByTier = {};
-  let subtotal = 0;
 
   for (const l of lines) {
     const tier = await resolveTier(l.id, kv, cache);
     if (!tier) throw new CatalogError('unknown_product', l.id);
     if (unavailable.has(l.id)) throw new CatalogError('unavailable', l.id);
-    if (l.format === 'decant') {
-      const unit = rebajar(PRICES.decant[tier], liquidacion[l.id]);
-      (decantsByTier[tier] ||= []).push(...Array(l.quantity).fill(unit));
-      priced.push({ ...l, tier, label: FORMAT_LABEL[l.format] });
-    } else {
-      const unit = rebajar(PRICES[l.format][tier], liquidacion[l.id]);
-      subtotal += unit * l.quantity;
-      priced.push({ ...l, tier, unit, label: FORMAT_LABEL[l.format] });
-    }
-  }
-  for (const [tier, unidades] of Object.entries(decantsByTier)) {
-    subtotal += totalDecants(unidades, PRICES.decant[tier], PRICES.set3[tier]);
+    const unit = rebajar(PRICES[l.format][tier], descuentos.para(l.id));
+    priced.push({ ...l, tier, ...(l.format === 'decant' ? {} : { unit }), label: FORMAT_LABEL[l.format] });
   }
 
-  const shipping = delivery === 'domicilio' && subtotal < PRICES.freeShipping ? PRICES.shipping : 0;
+  const sumar = (conCodigo) => {
+    const decantsByTier = {};
+    let suma = 0;
+    for (const { id, format, quantity, tier } of priced) {
+      const unit = rebajar(PRICES[format][tier], descuentos.para(id, conCodigo));
+      if (format === 'decant') (decantsByTier[tier] ||= []).push(...Array(quantity).fill(unit));
+      else suma += unit * quantity;
+    }
+    for (const [tier, unidades] of Object.entries(decantsByTier)) {
+      suma += totalDecants(unidades, PRICES.decant[tier], PRICES.set3[tier]);
+    }
+    return suma;
+  };
+  const subtotal = sumar(true);
+
+  const shipping = delivery === 'domicilio' && sumar(false) < PRICES.freeShipping ? PRICES.shipping : 0;
   const total = subtotal + shipping;
   if (!Number.isSafeInteger(total) || total <= 0) throw new CatalogError('invalid_total');
   return { lines: priced, subtotal, shipping, total, currency: CURRENCY };
