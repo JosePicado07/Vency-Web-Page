@@ -1,41 +1,63 @@
-/* Anuncio de fragancia nueva: tarjeta compacta al centro de la pantalla, sin
-   oscurecer ni bloquear la página: se puede seguir deslizando y tocando alrededor.
-   La carga scripts/anuncio.js solo cuando hay algo que mostrar. */
+/* Anuncio de fragancia nueva: la foto del perfume sobre una base oscura, al centro
+   de la pantalla. No oscurece ni bloquea la página: se puede seguir deslizando y
+   tocando alrededor. La carga scripts/anuncio.js solo cuando hay algo que mostrar. */
 .anuncio {
   position: fixed; inset: 0; margin: auto; z-index: 190; /* debajo de los avisos ("Deshacer"), WhatsApp, el carrito y las ventanas */
-  width: min(320px, calc(100% - 3rem)); height: fit-content;
-  background: var(--botanical-parchment); color: var(--volcanic-ink);
-  border: 1px solid var(--atelier-stone); border-radius: 12px;
-  box-shadow: 0 10px 32px oklch(18% 0.04 150 / 0.22);
-  transition: translate 0.48s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.25s;
+  width: min(300px, calc(100% - 4rem)); height: fit-content; overflow: hidden;
+  background: var(--volcanic-ink); color: var(--botanical-parchment);
+  border-radius: 16px;
+  /* El filo claro la separa de los botones oscuros que queden detrás. */
+  box-shadow: 0 0 0 1px var(--botanical-parchment), 0 2px 6px oklch(18% 0.04 150 / 0.18), 0 24px 60px oklch(18% 0.04 150 / 0.38);
+  transition: translate 0.7s var(--ease-expo), opacity 0.4s ease-out;
 }
 /* Con la barra del carrito abierta se centra en el espacio que queda arriba. */
 .has-tray .anuncio { bottom: var(--tray-h, 120px); }
-.anuncio.is-out { opacity: 0; translate: 0 16px; }
+/* La flecha de subir vuelve al cerrar la tarjeta: en teléfonos comparten el borde derecho. */
+body:has(.anuncio) .to-top { visibility: hidden; }
+.anuncio.is-out { opacity: 0; translate: 0 20px; }
 
-.anuncio__link { display: block; padding: 0.9rem; color: inherit; text-decoration: none; }
-.anuncio__top { display: flex; align-items: center; gap: 0.9rem; padding-right: 1.75rem; }
-.anuncio__img { flex: none; width: 88px; height: 96px; object-fit: cover; border-radius: 8px; }
-.anuncio__text { min-width: 0; }
-.anuncio__kicker, .anuncio__origin { display: block; font: 600 0.8rem/1.4 'Manrope', sans-serif; }
-.anuncio__kicker { color: var(--warm-ochre-dark); }
-.anuncio__origin { margin-top: 0.15rem; color: var(--ink-muted); font-weight: 500; }
+.anuncio__link { display: block; color: inherit; text-decoration: none; }
+.anuncio__photo { display: block; height: 200px; overflow: hidden; background: var(--botanical-parchment); }
+.anuncio__img { display: block; width: 100%; height: 100%; object-fit: cover; transition: scale 1.4s var(--ease-expo); }
+/* Frascos recortados sobre fondo claro: enteros, con aire. */
+.anuncio__img--bottle { object-fit: contain; padding: 1rem; mix-blend-mode: multiply; }
+@media (max-width: 600px) { .has-tray .anuncio__photo { height: 140px; } }
+@media (max-width: 600px) and (max-height: 700px) { .anuncio__photo { height: 140px; } }
+.anuncio.is-out .anuncio__img { scale: 1.07; }
+
+.anuncio__text { display: block; padding: 1.35rem 1.5rem 1.5rem; }
+.anuncio__kicker, .anuncio__origin { display: block; font: 500 0.85rem/1.4 'Manrope', sans-serif; }
+.anuncio__kicker { color: var(--warm-ochre-light); }
+.anuncio__origin { margin-top: 0.35rem; color: oklch(82% 0.012 90); }
 .anuncio__name {
-  font: 700 1.2rem/1.2 'Bitter', serif;
+  margin-top: 0.2rem; font: 700 1.6rem/1.12 'Bitter', serif; letter-spacing: -0.01em; text-wrap: balance;
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden;
 }
 .anuncio__cta {
-  display: flex; align-items: center; justify-content: center; min-height: 48px; margin-top: 0.9rem;
-  background: var(--volcanic-ink); color: var(--botanical-parchment);
-  font: 600 1rem/1.2 'Manrope', sans-serif; transition: background 0.18s;
+  display: flex; align-items: center; justify-content: center; min-height: 48px; margin-top: 1.25rem;
+  background: var(--botanical-parchment); color: var(--volcanic-ink); border-radius: 10px;
+  font: 600 0.95rem/1.2 'Manrope', sans-serif; transition: background 0.18s;
 }
-.anuncio__link:hover .anuncio__cta { background: var(--volcanic-ink-hover); }
-.anuncio__close {
-  position: absolute; top: 0; right: 0; width: 44px; height: 44px; padding: 0;
-  display: grid; place-items: center; border: 0; background: none; cursor: pointer; color: var(--ink-muted);
-}
-.anuncio__close:hover { color: var(--volcanic-ink); }
-.anuncio :is(a, button):focus-visible { outline: 2px solid var(--warm-ochre); outline-offset: -3px; border-radius: 10px; }
+.anuncio__link:hover .anuncio__cta { background: oklch(100% 0 0); }
 
-@media (prefers-reduced-motion: reduce) { .anuncio { transition: none; } }
+.anuncio__close {
+  position: absolute; top: 4px; right: 4px; width: 44px; height: 44px; padding: 0;
+  display: grid; place-items: center; border: 0; background: none; cursor: pointer; color: var(--volcanic-ink);
+}
+.anuncio__close svg { box-sizing: content-box; padding: 9px; border-radius: 50%; background: oklch(95% 0.007 90 / 0.9); }
+.anuncio__link:focus-visible { outline: 2px solid var(--warm-ochre-light); outline-offset: -4px; border-radius: 16px; }
+.anuncio__close:focus-visible { outline: 2px solid var(--warm-ochre); outline-offset: -2px; border-radius: 50%; }
+
+/* Teléfono girado: foto al lado del texto para que quepa. */
+@media (max-height: 480px) {
+  .anuncio { width: min(460px, calc(100% - 10rem)); }
+  .anuncio__link { display: grid; grid-template-columns: 2fr 3fr; }
+  .anuncio__photo { height: 100%; min-height: 0; contain: size; }
+  .anuncio__text { padding: 1rem 3rem 1rem 1.25rem; }
+  .anuncio__name { font-size: 1.25rem; -webkit-line-clamp: 2; }
+  .anuncio__cta { min-height: 44px; margin-top: 0.75rem; }
+  .anuncio__close { color: var(--botanical-parchment); }
+  .anuncio__close svg { background: none; }
+}
+@media (prefers-reduced-motion: reduce) { .anuncio, .anuncio__img { transition: none; } }
 @media print { .anuncio { display: none; } }

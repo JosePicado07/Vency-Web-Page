@@ -1,5 +1,5 @@
 /**
- * Anuncio de fragancia nueva (inicio y catálogo): una tarjeta compacta al
+ * Anuncio de fragancia nueva (inicio y catálogo): una tarjeta con la foto al
  * centro, que no oscurece ni bloquea la página y no pide foco.
  *
  * El admin elige el perfume con "Anunciar en la tienda"; aquí se muestra una
@@ -119,6 +119,21 @@
     return n;
   }
 
+  // Frasco recortado (fondo blanco o transparente) en vez de foto con escena:
+  // se ven claras o vacías las cuatro esquinas.
+  function isCutout(img) {
+    try {
+      var c = document.createElement('canvas');
+      c.width = c.height = 16;
+      var g = c.getContext('2d');
+      g.drawImage(img, 0, 0, 16, 16);
+      return [[0, 0], [15, 0], [0, 15], [15, 15]].every(function (xy) {
+        var px = g.getImageData(xy[0], xy[1], 1, 1).data;
+        return px[3] < 25 || Math.min(px[0], px[1], px[2]) > 242;
+      });
+    } catch (e) { return false; }
+  }
+
   function show(p) {
     var card = el('aside', 'anuncio is-out');
     card.setAttribute('aria-label', 'Nueva fragancia');
@@ -142,25 +157,25 @@
 
     var img = el('img', 'anuncio__img');
     img.alt = '';
-    img.width = 88; img.height = 96;
     img.onerror = function () { img.onerror = null; img.src = DEFAULT_IMG; };
-    img.src = p.image.replace(/^(assets\/.*\/)([^/]+)\.(?:png|jpe?g)$/i, '$1_webp/$2-400.webp');
-    var top = el('span', 'anuncio__top');
-    top.appendChild(img);
+    img.onload = function () { img.classList.toggle('anuncio__img--bottle', isCutout(img)); };
+    img.src = p.image.replace(/^(assets\/.*\/)([^/]+)\.(?:png|jpe?g)$/i, '$1_webp/$2-800.webp');
+    var photo = el('span', 'anuncio__photo');
+    photo.appendChild(img);
+    link.appendChild(photo);
 
     var text = el('span', 'anuncio__text');
     text.appendChild(el('span', 'anuncio__kicker', 'Nueva fragancia'));
     text.appendChild(el('span', 'anuncio__name', p.name));
     text.appendChild(el('span', 'anuncio__origin', p.origin));
-    top.appendChild(text);
-    link.appendChild(top);
-    link.appendChild(el('span', 'anuncio__cta', 'Ver fragancia'));
+    text.appendChild(el('span', 'anuncio__cta', 'Ver fragancia'));
+    link.appendChild(text);
     card.appendChild(link);
 
     var close = el('button', 'anuncio__close');
     close.type = 'button';
     close.setAttribute('aria-label', 'Cerrar anuncio');
-    close.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>';
+    close.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>';
     close.addEventListener('click', dismiss);
     card.appendChild(close);
 
