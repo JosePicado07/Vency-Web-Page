@@ -206,6 +206,7 @@
 .fmt-overlay.is-open .fmt-modal { transform: translateY(0); transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1); }
 
 @media (min-width: 700px) {
+  .fmt-modal__img-wrap { --lado: 2rem; }
   .fmt-modal {
     border-radius: 2px;
     border-top: none;
@@ -254,18 +255,22 @@
 }
 .fmt-modal__img-wrap {
   position: relative;
-  width: 100%;
-  max-width: 260px;
+  /* De borde a borde de la hoja y sin fondo propio: la foto va sola y,
+     al cambiar de formato, corre por todo el ancho. */
+  align-self: stretch;
+  margin-inline: calc(-1 * var(--lado, 1.75rem));
   height: clamp(200px, 48vw, 280px);
   overflow: hidden;
-  background: color-mix(in oklch, var(--atelier-stone) 28%, var(--botanical-parchment));
-  border-radius: 0;
   margin-bottom: 1rem;
   isolation: isolate; /* el multiply de la foto se mezcla solo dentro de este recuadro */
 }
 .fmt-modal__img {
-  width: 100%;
+  /* La caja mide lo que mide la foto, así las esquinas redondeadas son las suyas. */
+  width: auto;
   height: 100%;
+  max-width: calc(100% - 3.5rem);
+  margin: 0 auto;
+  border-radius: 12px;
   object-fit: contain;
   display: block;
   transition: opacity 0.18s ease-out;
@@ -273,19 +278,19 @@
 }
 .fmt-modal__img-badge {
   position: absolute;
-  bottom: 0;
-  left: 0;
-  right: 0;
+  bottom: 0.6rem;
+  left: 50%;
+  translate: -50% 0;
   background: var(--warm-ochre);
   color: var(--botanical-parchment);
   font-family: 'Manrope', sans-serif;
-  font-size: 0.48rem;
+  font-size: 0.5rem;
   font-weight: 600;
-  letter-spacing: 0.1em;
+  letter-spacing: 0.12em;
   text-transform: uppercase;
   text-align: center;
-  padding: 0.22rem 0.2rem;
-  border-radius: 0;
+  padding: 0.3rem 0.75rem;
+  border-radius: 99px;
   display: block;
 }
 /* display:block above overrides UA [hidden]{display:none} — re-enforce it */
@@ -517,7 +522,9 @@
   transform-origin: 0 0;
   will-change: transform;
   isolation: isolate;
-  background: color-mix(in oklch, var(--atelier-stone) 28%, var(--botanical-parchment)); /* igual a .fmt-modal__img-wrap */
+  background: var(--botanical-parchment); /* igual a la hoja: al llegar no se nota el cambio */
+  overflow: hidden;
+  border-radius: 12px;
 }
 /* La franja "Inspiración" aparece cuando la foto ya llegó. */
 .fmt-modal__img-badge { transition: opacity 0.2s ease-out; }
@@ -540,8 +547,9 @@
 
 /* === MOVIMIENTO — cambio de formato: estante de fotos, resaltado y botón === */
 .fmt-modal__img-wrap { touch-action: pan-y; }
-.fmt-modal__img-sale { position: absolute; inset: 0; pointer-events: none; }
+.fmt-modal__img-sale { position: absolute; inset: 0; margin: 0 auto; pointer-events: none; }
 .fmt-modal__img-badge { z-index: 1; }
+.fmt-modal__close { z-index: 2; }
 
 .fmt-modal__options { position: relative; }
 .fmt-modal__marca {
@@ -615,7 +623,7 @@
   .fmt-modal { box-shadow: 0 50vh 0 var(--botanical-parchment); } /* tapa el hueco mientras la hoja baja de alto */
 }
 
-.fmt-viaje--carrito { background: none; isolation: auto; }
+.fmt-viaje--carrito { background: none; overflow: visible; isolation: auto; }
 .fmt-viaje--carrito img { mix-blend-mode: normal; transform-origin: 0 0; border-radius: 4px; }
 
 /* Filtros */
