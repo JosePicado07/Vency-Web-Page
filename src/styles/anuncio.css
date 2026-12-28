@@ -1,0 +1,72 @@
+/* Anuncio de fragancia nueva: la foto llena la tarjeta y el texto va encima; la
+   página queda difuminada detrás. La carga scripts/anuncio.js solo cuando hay algo
+   que mostrar. */
+.anuncio {
+  position: fixed; inset: 0; margin: auto; padding: 0; border: 0; outline: 0;
+  width: min(318px, calc(100% - 3rem)); max-width: none;
+  height: min(452px, calc(100dvh - 3rem)); max-height: none; overflow: hidden;
+  background: oklch(90% 0.012 85); color: var(--botanical-parchment);
+  border-radius: 22px; box-shadow: 0 30px 70px oklch(18% 0.04 150 / 0.35);
+}
+.anuncio::backdrop {
+  background: oklch(95% 0.007 90 / 0.5);
+  -webkit-backdrop-filter: blur(14px) saturate(1.1); backdrop-filter: blur(14px) saturate(1.1);
+}
+html:has(.anuncio[open]) { overflow: hidden; }
+
+.anuncio__link { position: absolute; inset: 0; display: block; color: inherit; text-decoration: none; }
+.anuncio__img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 0; }
+.anuncio__text {
+  position: absolute; inset: auto 0 0; display: block; padding: 5.5rem 1.5rem 1.5rem;
+  /* Ya oscuro donde empieza el texto (después del padding), para que se lea sobre cualquier foto. */
+  background: linear-gradient(to top, oklch(14% 0.035 150 / 0.95), oklch(14% 0.035 150 / 0.72) calc(100% - 5rem), oklch(14% 0.035 150 / 0));
+}
+/* Frasco recortado sobre fondo claro: entero, en el espacio que deja el texto. */
+.anuncio__link:has(.anuncio__img--bottle) { display: flex; flex-direction: column; }
+.anuncio__img--bottle { position: static; flex: 1; min-height: 0; padding: 1.5rem 1.5rem 0.75rem; object-fit: contain; object-position: center; mix-blend-mode: multiply; }
+.anuncio__img--bottle + .anuncio__text { position: relative; margin-top: -1.5rem; padding-top: 3rem;
+  background: linear-gradient(to top, oklch(14% 0.035 150), oklch(18% 0.04 150) calc(100% - 3rem), oklch(18% 0.04 150 / 0)); }
+
+.anuncio__kicker { display: block; font: 500 0.9rem/1.4 'Manrope', sans-serif; }
+.anuncio__name {
+  margin-top: 0.2rem; font: 700 2.05rem/1.06 'Bitter', serif; letter-spacing: -0.015em; text-wrap: balance;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; padding-bottom: 0.1em;
+}
+.anuncio__name--long { font-size: 1.6rem; }
+.anuncio__origin { display: block; margin-top: 0.35rem; font: 500 0.9rem/1.4 'Manrope', sans-serif; }
+.anuncio__notes {
+  margin-top: 0.35rem; font: 400 0.92rem/1.45 'Manrope', sans-serif; color: oklch(90% 0.01 90);
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
+}
+.anuncio__cta {
+  display: flex; align-items: center; justify-content: center; min-height: 50px; margin-top: 1.1rem;
+  border-radius: 25px; background: var(--botanical-parchment); color: var(--volcanic-ink);
+  font: 600 0.95rem/1.2 'Manrope', sans-serif; transition: background 0.18s, scale 0.18s var(--ease-expo);
+}
+.anuncio__link:hover .anuncio__cta { background: oklch(100% 0 0); }
+.anuncio__link:active .anuncio__cta { scale: 0.97; }
+
+.anuncio__close {
+  position: absolute; top: 8px; right: 8px; width: 44px; height: 44px; padding: 4px; border: 0; background: none;
+  cursor: pointer; color: var(--botanical-parchment);
+}
+.anuncio__close span {
+  display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%;
+  background: oklch(18% 0.04 150 / 0.5); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+}
+.anuncio__link:focus-visible { outline: 0; }
+.anuncio__link:focus-visible .anuncio__cta { outline: 2px solid var(--botanical-parchment); outline-offset: 3px; }
+.anuncio__close:focus-visible { outline: 2px solid var(--botanical-parchment); outline-offset: -2px; border-radius: 50%; }
+
+@media (max-height: 480px) { .anuncio__name, .anuncio__name--long { font-size: 1.4rem; } .anuncio__text { padding-top: 3.5rem; } }
+
+@media (prefers-reduced-motion: no-preference) {
+  .anuncio[open] { animation: anuncio-in 0.6s var(--ease-expo) both; }
+  .anuncio[open]::backdrop { animation: anuncio-fade 0.45s ease-out both; }
+  .anuncio[open] .anuncio__img { animation: anuncio-settle 1.4s var(--ease-expo) both; }
+  .anuncio.is-out, .anuncio.is-out::backdrop { opacity: 0; transition: opacity 0.22s ease-out; }
+  .anuncio.is-out, .anuncio.is-out::backdrop { animation: none; }
+  @keyframes anuncio-in { from { opacity: 0; transform: translateY(24px) scale(0.97); } }
+  @keyframes anuncio-fade { from { opacity: 0; } }
+  @keyframes anuncio-settle { from { scale: 1.08; } }
+}
