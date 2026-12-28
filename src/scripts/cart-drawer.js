@@ -54,6 +54,7 @@
     drawer.classList.add('is-open');
     document.body.style.overflow = 'hidden';
     renderCart();
+    entradaCarrito();
     setTimeout(function () { if (close) close.focus(); }, 60);
     fetch('/api/availability')
       .then(function (r) { return r.json(); })
@@ -62,6 +63,36 @@
         if (_drawerUnavailSet.size > 0 && drawer.classList.contains('is-open')) renderCart();
       })
       .catch(function () {});
+  }
+
+  var CURVA = 'cubic-bezier(0.16, 1, 0.3, 1)';
+  function sinMov() { return !Element.prototype.animate || window.matchMedia('(prefers-reduced-motion: reduce)').matches; }
+  /* Lo que hay en el carrito entra en ola mientras el panel se abre. */
+  function entradaCarrito() {
+    if (sinMov()) return;
+    Array.prototype.slice.call(body.children, 0, 8).forEach(function (el, i) {
+      el.animate([{ opacity: 0, transform: 'translateX(28px)' }, { opacity: 1, transform: 'none' }],
+        { duration: 560, delay: 90 + i * 45, easing: CURVA, fill: 'backwards' });
+    });
+  }
+  /* Al quitar uno, sale hacia el lado y los de abajo suben a ocupar su lugar. */
+  var _saliendo = false;
+  function sacarItem(item) {
+    if (!item || sinMov()) { _saliendo = false; renderCart(); return; }
+    var items = Array.prototype.slice.call(body.querySelectorAll('.cart-item'));
+    var pos = items.indexOf(item);
+    var tops = items.map(function (el) { return el.getBoundingClientRect().top; });
+    tops.splice(pos, 1);
+    item.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateX(48px)' }],
+      { duration: 180, easing: 'ease-out', fill: 'forwards' });
+    setTimeout(function () {
+      _saliendo = false;
+      renderCart();
+      Array.prototype.forEach.call(body.querySelectorAll('.cart-item'), function (el, i) {
+        var d = tops[i] - el.getBoundingClientRect().top;
+        if (d) el.animate([{ transform: 'translateY(' + d + 'px)' }, { transform: 'none' }], { duration: 420, easing: CURVA });
+      });
+    }, 180);
   }
 
   function closeCart() {
@@ -155,6 +186,7 @@
   }
 
   function renderCart() {
+    if (_saliendo) return; /* sacarItem() vuelve a dibujar al terminar */
     var cart = getCart();
     var selection = (cart && cart.selection) || [];
     var bottles   = (cart && cart.bottles) || [];
@@ -436,7 +468,7 @@
 
   body.addEventListener('click', function (e) {
     var btn = e.target.closest('.js-cart-remove');
-    if (!btn) return;
+    if (!btn || _saliendo) return;
     try {
       var raw = localStorage.getItem('vency_cart_v1');
       var cart = raw ? JSON.parse(raw) : { selection: [], bottles: [] };
@@ -454,9 +486,10 @@
         }
       }
       localStorage.setItem('vency_cart_v1', JSON.stringify(cart));
+      _saliendo = true;
       window.dispatchEvent(new CustomEvent('vency-cart-update'));
-      renderCart();
-    } catch (err) {}
+      sacarItem(btn.closest('.cart-item'));
+    } catch (err) { _saliendo = false; }
   });
 
 })();
