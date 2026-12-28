@@ -229,9 +229,8 @@
     }
 
     var _PP = window.VENCY_PRICES || {};
-    function _priceForType(t) { return (_PP.decant && _PP.decant[t]) || (_PP.decant && _PP.decant.vency) || 6000; }
+    var _VP = window.VencyPrecio;
     function _setForType(t)   { return (_PP.set3   && _PP.set3[t])   || (_PP.set3   && _PP.set3.vency)   || 14900; }
-    function _savingsForType(t) { return 3 * _priceForType(t) - _setForType(t); }
 
     var itemsHtml = '';
     var total = 0;
@@ -245,17 +244,14 @@
     var decantCount = selection.length;
     var _drem = decantCount % 3, _dsets = Math.floor(decantCount / 3);
     var _dSingleType = _dKeys.length === 1;
-    var _dSavings = 0;
-    _dKeys.forEach(function (t) {
-      var n = _dGroups[t];
-      total += Math.floor(n / 3) * _setForType(t) + (n % 3) * _priceForType(t);
-      _dSavings += Math.floor(n / 3) * _savingsForType(t);
-    });
+    var _dec = _VP.decants(selection);
+    total += _dec.total;
 
-    if (decantCount > 0) {
-      var isComplete = _drem === 0;
+    var isComplete = _drem === 0;
+    // Con liquidación, tres decants pueden valer menos que el set: no se invita a completarlo.
+    if (decantCount > 0 && (isComplete || !_dec.conLiq)) {
       var nudge = isComplete
-        ? (_dsets > 1 ? _dsets + ' sets completos' : 'Set completo') + ' · ahorrás ₡' + formatPrice(_dSavings)
+        ? (_dsets > 1 ? _dsets + ' sets completos' : 'Set completo') + ' · ahorrás ₡' + formatPrice(_dec.ahorro)
         : 'Añadí ' + (3 - _drem) + ' más y armá ' + (_dsets > 0 ? 'otro' : 'el') + ' set' + (_dSingleType ? ' por ₡' + formatPrice(_setForType(_dKeys[0])) : '');
       itemsHtml += '<p class="cart-drawer__bundle-badge' + (isComplete ? ' cart-drawer__bundle-badge--complete' : '') + '">' + nudge + '</p>';
     }
@@ -264,7 +260,7 @@
       var frag = cmap[s.id];
       var name = s.name || (frag ? frag.name : s.id);
       var img  = frag ? miniatura(frag.image) : '';
-      var itemPrice = _priceForType(s.type || 'vency');
+      var itemPrice = _VP.unidad(s.id, 'decant', s.type);
       var dBlocked = _drawerUnavailSet.has(s.id);
       itemsHtml +=
         '<div class="cart-item' + (dBlocked ? ' cart-item--agotado' : '') + '">' +
@@ -272,7 +268,7 @@
           '<div class="cart-item__info">' +
             '<div class="cart-item__name">' + escHtml(name) + (dBlocked ? '<span class="cart-agotado-tag">No disponible</span>' : '') + '</div>' +
             '<div class="cart-item__variant">Decant · 10 ml</div>' +
-            '<div class="cart-item__qty">₡' + formatPrice(itemPrice) + '</div>' +
+            '<div class="cart-item__qty">' + _VP.html(s.id, 'decant', s.type) + '</div>' +
             '<button class="cart-item__remove js-cart-remove" type="button"' +
               ' data-remove-type="decant" data-remove-id="' + escHtml(s.id) + '"' +
               ' aria-label="Quitar ' + escHtml(name) + '">Quitar</button>' +
@@ -295,7 +291,7 @@
           '<div class="cart-item__info">' +
             '<div class="cart-item__name">' + escHtml(name) + (bBlocked ? '<span class="cart-agotado-tag">No disponible</span>' : '') + '</div>' +
             '<div class="cart-item__variant">Frasco · ' + escHtml(b.fmt || '30ml') + (qty > 1 ? ' · ' + qty + ' uds' : '') + '</div>' +
-            '<div class="cart-item__qty">₡' + formatPrice(unitPrice) + (qty > 1 ? ' c/u' : '') + '</div>' +
+            '<div class="cart-item__qty">' + (unitPrice === _VP.unidad(b.id, b.fmt, b.type) ? _VP.html(b.id, b.fmt, b.type) : '₡' + formatPrice(unitPrice)) + (qty > 1 ? ' c/u' : '') + '</div>' +
             '<button class="cart-item__remove js-cart-remove" type="button"' +
               ' data-remove-type="bottle" data-remove-id="' + escHtml(b.id) + '" data-remove-fmt="' + escHtml(b.fmt || '') + '"' +
               ' aria-label="Quitar ' + escHtml(name) + '">Quitar</button>' +
@@ -427,7 +423,7 @@
 
   function formatPrice(n) {
     if (!n) return '0';
-    return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+    return Math.round(n).toLocaleString('es-CR'); // igual que window.fmtCRC
   }
 
   var escHtml = window.escHtml;
@@ -473,13 +469,7 @@
     var selection = (cart && cart.selection) || [];
     var bottles   = (cart && cart.bottles) || [];
     var n = selection.length + bottles.reduce(function (s, b) { return s + (b.qty || 1); }, 0);
-    var _mPP = window.VENCY_PRICES || {};
-    function _mPrice(t) { return (_mPP.decant && _mPP.decant[t]) || (_mPP.decant && _mPP.decant.vency) || 6000; }
-    function _mSet(t)   { return (_mPP.set3   && _mPP.set3[t])   || (_mPP.set3   && _mPP.set3.vency)   || 14900; }
-    var _mGroups = {};
-    selection.forEach(function (s) { var t = s.type||'vency'; _mGroups[t]=(_mGroups[t]||0)+1; });
-    var decTotal = 0;
-    Object.keys(_mGroups).forEach(function (t) { var n=_mGroups[t]; decTotal += Math.floor(n/3)*_mSet(t) + (n%3)*_mPrice(t); });
+    var decTotal = selection.length ? window.VencyPrecio.decants(selection).total : 0;
     var botTotal = bottles.reduce(function (s, b) { return s + (b.price || 0) * (b.qty || 1); }, 0);
     var total = decTotal + botTotal;
     miniTray.classList.toggle('cart-mini-tray--visible', n > 0);

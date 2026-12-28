@@ -158,7 +158,7 @@ un túnel (ver `docs/cloudflare-tunnel.md`).
 ### Automáticas (sin red; Tilopay simulado)
 
 ```bash
-node --test tests/tilopay/*.unit.mjs
+node --test tests/precios/*.unit.mjs tests/tilopay/*.unit.mjs
 ```
 
 Cubren estos casos:

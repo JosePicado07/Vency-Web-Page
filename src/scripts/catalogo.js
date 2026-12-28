@@ -5,7 +5,7 @@
   var _unavailable = new Set();
   var _kvEntries = [];
   var _inventory = {};
-  var filters   = { cat: 'todos', gender: 'todos', q: '', ocasion: 'todos', vencyCat: 'todos' };
+  var filters   = { cat: 'todos', gender: 'todos', q: '', ocasion: 'todos', vencyCat: 'todos', liq: 'todos' };
 
   // Parse ?category=X from URL and apply initial filter
   var urlParams = new URLSearchParams(location.search);
@@ -26,6 +26,9 @@
     case 'ultra':
       filters.cat = 'ultra-nicho';
       filters.vencyCat = 'ocultar';
+      break;
+    case 'liquidacion': /* enlace para compartir la liquidación */
+      filters.liq = 'si';
       break;
     default:
       filters.cat = 'todos';
@@ -539,7 +542,9 @@
     fmtName.textContent = frag.name || '';
     /* Etiquetas del admin (Nuevo / temporada), en una línea sobre el nombre. */
     var tg = _tags[frag.id] || {};
+    var liq = window.VencyPrecio.liq(frag.id);
     var tagParts = [];
+    if (liq) tagParts.push('Liquidación −' + liq.pct + '%');
     if (tg.nuevo) tagParts.push('Nuevo');
     if (tg.temporada) tagParts.push({ verano: 'Verano', invierno: 'Invierno', todo: 'Todo el año' }[tg.temporada]);
     var tagLine = fmtName.parentNode.querySelector('.fmt-modal__tags');
@@ -594,16 +599,18 @@
     }
     /* Las notas ya no van arriba: viven en la pestaña "Notas e historia". */
     if (fmtNotes) fmtNotes.hidden = true;
-    var _P   = window.VENCY_PRICES;
     var tier = frag.cat || 'vency';
-    var p30  = _P.b30[tier]  || _P.b30.vency;
-    var p100 = _P.b100[tier] || _P.b100.vency;
     var elD   = document.getElementById('js-fmt-price-decant');
     var el30  = document.getElementById('js-fmt-price-30ml');
     var el100 = document.getElementById('js-fmt-price-100ml');
-    if (elD)   elD.textContent   = window.fmtCRC(_P.decant[tier] || _P.decant.vency);
-    if (el30)  el30.textContent  = window.fmtCRC(p30);
-    if (el100) el100.textContent = window.fmtCRC(p100);
+    if (elD)   elD.innerHTML   = window.VencyPrecio.html(frag.id, 'decant', tier);
+    if (el30)  el30.innerHTML  = window.VencyPrecio.html(frag.id, '30ml', tier);
+    if (el100) el100.innerHTML = window.VencyPrecio.html(frag.id, '100ml', tier);
+    var liqNota = document.getElementById('js-fmt-liq');
+    if (liqNota) {
+      liqNota.textContent = liq ? 'Precio de liquidación hasta el ' + window.VencyPrecio.fecha(liq.hasta) + '.' : '';
+      liqNota.hidden = !liq;
+    }
     fmtOptions.querySelectorAll('input').forEach(function (r) { r.checked = false; });
     fmtOptions.querySelectorAll('.fmt-option').forEach(function (o) { o.classList.remove('is-selected'); });
     fmtConfirm.disabled = true;
@@ -1123,6 +1130,8 @@
   }
 
   /* ── Filter + render ─────────────────────────────────── */
+  function liqMatch(entry) { return filters.liq === 'todos' || !!window.VencyPrecio.liq(entry.id); }
+
   function render() {
     var sections = getCatSections();
     // ponytail: no lazy reveal — all entries are already in DOM; pagination saved nothing.
@@ -1133,7 +1142,7 @@
       var catMatch = (filters.cat === 'todos' || filters.cat === secCat);
       var gMatch   = (filters.gender === 'todos' || entry.dataset.gender === filters.gender);
       var qMatch   = !filters.q || entry.dataset.search.indexOf(filters.q) !== -1;
-      var show = catMatch && gMatch && qMatch;
+      var show = catMatch && gMatch && qMatch && liqMatch(entry);
       entry.classList.toggle('cat-entry--hidden', !show);
       if (show) entry.classList.add('is-in');
     });
@@ -1147,7 +1156,7 @@
       var qMatch       = !filters.q || entry.dataset.search.indexOf(filters.q) !== -1;
       var ocasionMatch = (filters.ocasion === 'todos' ||
         (entry.dataset.ocasion && entry.dataset.ocasion.indexOf(filters.ocasion) !== -1));
-      var show = catMatch && qMatch && ocasionMatch;
+      var show = catMatch && qMatch && ocasionMatch && liqMatch(entry);
       entry.style.display = show ? '' : 'none';
       if (show) vencyVisible++;
     });
@@ -1191,7 +1200,8 @@
     var count = (filters.cat !== 'todos' ? 1 : 0)
               + (filters.gender !== 'todos' ? 1 : 0)
               + (filters.ocasion !== 'todos' ? 1 : 0)
-              + (filters.vencyCat !== 'todos' ? 1 : 0);
+              + (filters.vencyCat !== 'todos' ? 1 : 0)
+              + (filters.liq !== 'todos' ? 1 : 0);
     if (badge)    { badge.textContent = count > 0 ? count : ''; badge.hidden = count === 0; }
     if (clearBtn) { clearBtn.hidden = count === 0; }
   }
@@ -1213,6 +1223,8 @@
     filters.gender = 'todos';
     filters.ocasion = 'todos';
     filters.vencyCat = 'todos';
+    filters.liq = 'todos';
+    pintarBotonLiq();
     document.querySelectorAll('.cat-pill[data-filter]').forEach(function (p) {
       var active = p.dataset.value === 'todos';
       p.classList.toggle('is-active', active);
@@ -1222,6 +1234,22 @@
     render();
     olaTarjetas();
   }
+
+  /* Botón "Liquidación": un filtro más, a la vista, que solo existe mientras haya perfumes rebajados. */
+  var liqBtn = document.querySelector('.js-filter-liq');
+  function pintarBotonLiq() {
+    if (!liqBtn) return;
+    liqBtn.hidden = !document.querySelector('.cat-entry--liq') && filters.liq === 'todos';
+    liqBtn.classList.toggle('is-active', filters.liq !== 'todos');
+    liqBtn.setAttribute('aria-pressed', String(filters.liq !== 'todos'));
+  }
+  if (liqBtn) liqBtn.addEventListener('click', function () {
+    filters.liq = filters.liq === 'todos' ? 'si' : 'todos';
+    pintarBotonLiq();
+    updateFilterBadge();
+    render();
+    olaTarjetas();
+  });
 
   function wireClearBtn() {
     var btn = document.querySelector('.js-filter-clear');
@@ -1276,22 +1304,31 @@
     });
   }
 
-  /* ── Etiquetas del admin (Nuevo / temporada) ─────────── */
+  /* ── Etiquetas del admin (Liquidación / Nuevo / temporada) ─────────── */
   // Una sola pasada después de pintar: cubre todas las rutas de tarjeta
   // (originales, íconos, aprobadas por clientes, diseñador/nicho).
   function applyTags() {
     var names = { verano: 'Verano', invierno: 'Invierno', todo: 'Todo el año' };
     document.querySelectorAll('li.cat-entry[id]').forEach(function (li) {
-      var tg = _tags[li.id];
+      var tg = _tags[li.id] || {};
+      var liq = window.VencyPrecio.liq(li.id);
       var imgWrap = li.querySelector('.cat-entry__img-wrap');
       var info = li.querySelector('.cat-entry__info');
-      if (!tg || !imgWrap || !info || li.querySelector('.cat-entry__tags, .cat-entry__season')) return;
-      // "Nuevo": franja sobre la foto. Temporada: línea debajo del nombre.
-      if (tg.nuevo) {
+      if (!imgWrap || !info || li.querySelector('.cat-entry__tags, .cat-entry__season')) return;
+      // Liquidación y "Nuevo": franja sobre la foto. Precio rebajado y temporada: línea debajo del nombre.
+      if (liq || tg.nuevo) {
         var wrap = document.createElement('span');
         wrap.className = 'cat-entry__tags';
-        wrap.innerHTML = '<span class="cat-entry__tag">Nuevo</span>';
+        wrap.innerHTML = (liq ? '<span class="cat-entry__tag cat-entry__tag--liq">Liquidación −' + liq.pct + '%</span>' : '') +
+          (tg.nuevo ? '<span class="cat-entry__tag">Nuevo</span>' : '');
         imgWrap.appendChild(wrap);
+      }
+      if (liq) {
+        li.classList.add('cat-entry--liq');
+        var precio = document.createElement('span');
+        precio.className = 'cat-entry__precio';
+        precio.innerHTML = 'Decant ' + window.VencyPrecio.html(li.id, 'decant', li.dataset.fragranceCat);
+        info.appendChild(precio);
       }
       if (tg.temporada) {
         var season = document.createElement('span');
@@ -1300,6 +1337,7 @@
         info.appendChild(season);
       }
     });
+    pintarBotonLiq();
   }
 
   /* ── Init ────────────────────────────────────────────── */
@@ -1330,7 +1368,8 @@
     fetch('/api/catalog-archive').then(function (r) { return r.json(); }).catch(function () { return {}; }),
     fetch('/api/inventory').then(function (r) { return r.json(); }).catch(function () { return {}; }),
     fetch('/api/catalog-tags').then(function (r) { return r.json(); }).catch(function () { return {}; }),
-    fetch('/api/catalog-reviews').then(function (r) { return r.json(); }).catch(function () { return {}; })
+    fetch('/api/catalog-reviews').then(function (r) { return r.json(); }).catch(function () { return {}; }),
+    window.VencyPrecio.listo
   ]).then(function (results) {
     _unavailable  = new Set((results[0].unavailable) || []);
     _kvEntries    = Array.isArray(results[1]) ? results[1] : [];
@@ -1341,6 +1380,7 @@
     _reviews      = (results[5] && results[5].reviews) || {};
     initCatalog();
     applyTags();
+    updateFilterBadge();
 
     // Hash navigation from quiz or external links — MUST run after
     // initCatalog() so the DOM is already populated with <li id="…">.

@@ -3119,3 +3119,7 @@ a.coll-block:hover .coll-block__cta {
 }
 @keyframes pagina-sale  { to   { opacity: 0; } }
 @keyframes pagina-entra { from { opacity: 0; transform: translateY(10px); } }
+
+/* Precio en liquidación (VencyPrecio.html): ficha, tarjeta y carrito */
+.precio-antes { color: var(--ink-muted); }
+.precio-ahora { font-weight: 700; color: var(--volcanic-ink); }

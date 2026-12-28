@@ -12,10 +12,8 @@
   var SHEET_URL = 'https://script.google.com/macros/s/AKfycbzWaJCz7Db-SG9a_RqeCyksJ92VndoAa-uXfJnEfqEfaMe45Xle48H-jsJg8Aj2lNLu/exec';
 
   var _P           = window.VENCY_PRICES;
-  var BOTTLE_PRICE = { '30ml': _P.b30.vency, '100ml': _P.b100.vency };
-  function priceForType(t) { return _P.decant[t] || _P.decant.vency; }
   function setForType(t)   { return _P.set3[t]   || _P.set3.vency; }
-  function savingsForType(t) { return 3 * priceForType(t) - setForType(t); }
+  var P = window.VencyPrecio;
   var BOTTLE_LABEL = { '30ml': '30 ml', '100ml': '100 ml' };
   var SHIPPING_FEE        = _P.shipping;
   var FREE_SHIP_THRESHOLD = _P.freeShipping;
@@ -92,14 +90,7 @@
   function isEmpty()       { return state.selection.length === 0 && state.bottles.length === 0; }
   function decantCount()   { return state.selection.length; }
   function decantPrice() {
-    var groups = {};
-    state.selection.forEach(function (s) { var t = s.type || 'vency'; groups[t] = (groups[t] || 0) + 1; });
-    var tot = 0;
-    Object.keys(groups).forEach(function (t) {
-      var n = groups[t];
-      tot += Math.floor(n / 3) * setForType(t) + (n % 3) * priceForType(t);
-    });
-    return tot;
+    return P.decants(state.selection).total;
   }
   function bottlesPrice()  { return state.bottles.reduce(function (s, b) { return s + b.price * (b.qty || 1); }, 0); }
   function subtotal()      { return decantPrice() + bottlesPrice(); }
@@ -222,10 +213,10 @@
       state.selection.forEach(function (s) { var t = s.type || 'vency'; _typeGroups[t] = (_typeGroups[t] || 0) + 1; });
       var _typeKeys = Object.keys(_typeGroups);
       var _isSingleType = _typeKeys.length === 1;
-      var _totalSavings = 0;
-      _typeKeys.forEach(function (t) { _totalSavings += Math.floor(_typeGroups[t] / 3) * savingsForType(t); });
+      var _dec = P.decants(state.selection);
       var setHeader = _rem === 0
-        ? '<span class="carrito__item-meta">Set' + (_sets > 1 ? 's ' + _sets : '') + ' completo' + (_sets > 1 ? 's' : '') + ' · ahorrás ' + colones(_totalSavings) + '</span>'
+        ? '<span class="carrito__item-meta">Set' + (_sets > 1 ? 's ' + _sets : '') + ' completo' + (_sets > 1 ? 's' : '') + ' · ahorrás ' + colones(_dec.ahorro) + '</span>'
+        : _dec.conLiq ? ''
         : '<span class="carrito__item-meta">' + (3 - _rem) + ' más para ' + (_sets > 0 ? 'otro ' : 'el ') + 'set' + (_isSingleType ? ' (' + colones(setForType(_typeKeys[0])) + ' los 3)' : '') + '</span>';
       lines.push(
         '<div class="carrito__group">' +
@@ -240,7 +231,7 @@
               '<div class="carrito__item-info">' +
                 (gBlocked ? '<span class="carrito__agotado-label">No disponible</span>' : '') +
                 '<p class="carrito__item-name">' + esc(g.name) + '</p>' +
-                '<p class="carrito__item-price">' + colones(priceForType(g.type)) + ' c/u</p>' +
+                '<p class="carrito__item-price">' + P.html(g.id, 'decant', g.type) + ' c/u</p>' +
               '</div>' +
               '<div class="carrito__qty">' +
                 '<button class="carrito__qty-btn js-qty-dec" type="button" aria-label="Quitar uno de ' + esc(g.name) + '">−</button>' +
@@ -267,7 +258,7 @@
               '<div class="carrito__item-info">' +
                 (bBlocked ? '<span class="carrito__agotado-label">No disponible</span>' : '') +
                 '<p class="carrito__item-name">' + esc(b.name) + '</p>' +
-                '<p class="carrito__item-price">Frasco ' + esc(BOTTLE_LABEL[b.fmt] || b.fmt) + ' · ' + colones(b.price) + ' c/u</p>' +
+                '<p class="carrito__item-price">Frasco ' + esc(BOTTLE_LABEL[b.fmt] || b.fmt) + ' · ' + (b.price === P.unidad(b.id, b.fmt, b.type) ? P.html(b.id, b.fmt, b.type) : colones(b.price)) + ' c/u</p>' +
               '</div>' +
               '<div class="carrito__qty">' +
                 '<button class="carrito__qty-btn js-qty-dec" type="button" aria-label="Quitar uno de ' + esc(b.name) + '">−</button>' +
@@ -347,11 +338,11 @@
         state.selection.forEach(function (s) { var t = s.type || 'vency'; _nGroups[t] = (_nGroups[t] || 0) + 1; });
         var _nKeys = Object.keys(_nGroups);
         var _nSingleType = _nKeys.length === 1;
-        var _nSavings = 0;
-        _nKeys.forEach(function (t) { _nSavings += Math.floor(_nGroups[t] / 3) * savingsForType(t); });
-        nudgeEl.hidden = false;
+        var _nDec = P.decants(state.selection);
+        // Con liquidación, tres decants pueden valer menos que el set: no se invita a completarlo.
+        nudgeEl.hidden = _nDec.conLiq && _rem2 !== 0;
         if (_rem2 === 0) {
-          nudgeEl.innerHTML = (_sets2 > 1 ? _sets2 + ' sets completos' : 'Set completo') + ' · ahorrás <strong>' + colones(_nSavings) + '</strong>.';
+          nudgeEl.innerHTML = (_sets2 > 1 ? _sets2 + ' sets completos' : 'Set completo') + ' · ahorrás <strong>' + colones(_nDec.ahorro) + '</strong>.';
         } else {
           var _nudgePrice = _nSingleType ? ' por <strong>' + colones(setForType(_nKeys[0])) + '</strong>' : '';
           nudgeEl.innerHTML = 'Añadí ' + (3 - _rem2) + ' más para ' + (_sets2 > 0 ? 'otro' : 'el') + ' set' + _nudgePrice + '.';
@@ -392,12 +383,12 @@
       items.push('Set' + (_dc > 3 ? 's ' + Math.floor(_dc / 3) : '') + ' de Decants (10 ml): ' + grouped_wa());
     } else {
       selectionGrouped().forEach(function (g) {
-        items.push(g.name + ' · Decant 10 ml' + (g.qty > 1 ? ' ×' + g.qty : ''));
+        items.push(g.name + ' · Decant 10 ml' + P.nota(g.id) + (g.qty > 1 ? ' ×' + g.qty : ''));
       });
     }
     state.bottles.forEach(function (b) {
       var qty = b.qty || 1;
-      items.push(b.name + ' · Frasco ' + (BOTTLE_LABEL[b.fmt] || b.fmt) + (qty > 1 ? ' ×' + qty : ''));
+      items.push(b.name + ' · Frasco ' + (BOTTLE_LABEL[b.fmt] || b.fmt) + P.nota(b.id) + (qty > 1 ? ' ×' + qty : ''));
     });
 
     var tail = isLocal ? 'Voy a recoger en el local.' : 'Adjunto comprobante de pago.';
@@ -445,7 +436,7 @@
 
   function grouped_wa() {
     return selectionGrouped().map(function (g) {
-      return g.name + (g.qty > 1 ? ' ×' + g.qty : '');
+      return g.name + P.nota(g.id) + (g.qty > 1 ? ' ×' + g.qty : '');
     }).join(', ');
   }
 
@@ -547,19 +538,25 @@
       if (isEmpty() || hasBlocked()) return;
       var href = waBtn.getAttribute('href');
       if (!href || href === '#') return;
-      fetchAvail().then(function () {
+      Promise.all([fetchAvail(), P.refrescar()]).then(function () {
         if (hasBlocked()) { render(); return; }
+        // Una liquidación empezó o terminó con el carrito abierto: se muestra el total nuevo antes de enviar.
+        load(); render();
+        if (waBtn.getAttribute('href') !== href) {
+          window.makeToast('Los precios cambiaron. Revisá el total antes de enviar.', '', 5000);
+          return;
+        }
 
         var delivery = (document.querySelector('.js-delivery-radio:checked') || {}).value || 'sinpe';
         var items = [];
         var _dc2 = decantCount();
         if (_dc2 > 0 && _dc2 % 3 === 0) items.push('Set' + (_dc2 > 3 ? 's ' + Math.floor(_dc2 / 3) : '') + ' de Decants (10 ml): ' + grouped_wa());
         else selectionGrouped().forEach(function (g) {
-          items.push(g.name + ' \u00b7 Decant 10 ml' + (g.qty > 1 ? ' \u00d7' + g.qty : ''));
+          items.push(g.name + ' \u00b7 Decant 10 ml' + P.nota(g.id) + (g.qty > 1 ? ' \u00d7' + g.qty : ''));
         });
         state.bottles.forEach(function (b) {
           var qty = b.qty || 1;
-          items.push(b.name + ' \u00b7 Frasco ' + (BOTTLE_LABEL[b.fmt] || b.fmt) + (qty > 1 ? ' \u00d7' + qty : ''));
+          items.push(b.name + ' \u00b7 Frasco ' + (BOTTLE_LABEL[b.fmt] || b.fmt) + P.nota(b.id) + (qty > 1 ? ' \u00d7' + qty : ''));
         });
 
         if (SHEET_URL) {
@@ -602,8 +599,7 @@
   // the confirmation card surfaces without needing a manual refresh.
   document.addEventListener('visibilitychange', function () {
     if (document.visibilityState === 'visible') {
-      load();
-      fetchAvail().then(render);
+      Promise.all([fetchAvail(), P.refrescar()]).then(function () { load(); render(); });
     }
   });
 
@@ -761,5 +757,6 @@
   // ─── Init ──────────────────────────────────────────────────────────────
   load();
   handleTilopayReturn();
-  fetchAvail().then(render);
+  window.addEventListener('vency-cart-update', function () { load(); render(); });
+  Promise.all([fetchAvail(), P.listo]).then(function () { load(); render(); });
 })();

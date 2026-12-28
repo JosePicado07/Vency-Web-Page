@@ -7,6 +7,7 @@
  * si no coinciden, el cliente verá un total y se le cobrará este.
  */
 import { PRODUCT_TIERS } from './catalog-products.js';
+import { leerVigentes, rebajar, totalDecants } from './liquidacion.js';
 
 export const CURRENCY = 'CRC';
 
@@ -74,12 +75,13 @@ export async function resolveTier(id, kv, cache) {
 /**
  * Calcula el total con las mismas reglas que el carrito:
  * decants agrupados por nivel (cada 3 del mismo nivel = precio de set),
- * frascos a precio unitario, envío ₡2.500 a domicilio bajo ₡30.000.
+ * frascos a precio unitario, liquidación vigente aplicada, envío ₡2.500 a domicilio bajo ₡30.000.
  */
 export async function priceOrder(lines, delivery, kv) {
   if (delivery !== 'domicilio' && delivery !== 'local') throw new CatalogError('invalid_delivery');
 
   const unavailable = new Set(kv ? JSON.parse((await kv.get('unavailable')) || '[]') : []);
+  const liquidacion = await leerVigentes(kv);
   const cache = {};
   const priced = [];
   const decantsByTier = {};
@@ -90,16 +92,17 @@ export async function priceOrder(lines, delivery, kv) {
     if (!tier) throw new CatalogError('unknown_product', l.id);
     if (unavailable.has(l.id)) throw new CatalogError('unavailable', l.id);
     if (l.format === 'decant') {
-      decantsByTier[tier] = (decantsByTier[tier] || 0) + l.quantity;
+      const unit = rebajar(PRICES.decant[tier], liquidacion[l.id]);
+      (decantsByTier[tier] ||= []).push(...Array(l.quantity).fill(unit));
       priced.push({ ...l, tier, label: FORMAT_LABEL[l.format] });
     } else {
-      const unit = PRICES[l.format][tier];
+      const unit = rebajar(PRICES[l.format][tier], liquidacion[l.id]);
       subtotal += unit * l.quantity;
       priced.push({ ...l, tier, unit, label: FORMAT_LABEL[l.format] });
     }
   }
-  for (const [tier, n] of Object.entries(decantsByTier)) {
-    subtotal += Math.floor(n / 3) * PRICES.set3[tier] + (n % 3) * PRICES.decant[tier];
+  for (const [tier, unidades] of Object.entries(decantsByTier)) {
+    subtotal += totalDecants(unidades, PRICES.decant[tier], PRICES.set3[tier]);
   }
 
   const shipping = delivery === 'domicilio' && subtotal < PRICES.freeShipping ? PRICES.shipping : 0;

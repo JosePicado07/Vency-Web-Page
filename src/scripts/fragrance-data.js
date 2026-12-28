@@ -650,10 +650,85 @@
     '100ml-disenador-hombre': 'assets/images/formats/frasco-100ml-disenador-hombre.webp?v=3'
   };
 
+  /* ── Liquidación ──
+   * El admin enciende un descuento por perfume, hasta una fecha. Todos los
+   * precios que ve o paga el cliente salen de aquí; el servidor hace la misma
+   * cuenta en functions/_lib/liquidacion.js. Se guarda una copia para que el
+   * precio sea el correcto desde el primer instante de la página siguiente. */
+  var LIQ_KEY = 'vency_liquidacion';
+  var _liq = {};
+  try { _liq = JSON.parse(localStorage.getItem(LIQ_KEY)) || {}; } catch (e) { /* sin almacenamiento */ }
+
+  function precioLista(fmt, tier) {
+    var tbl = root.VENCY_PRICES[fmt === 'decant' ? 'decant' : fmt === '30ml' ? 'b30' : 'b100'];
+    return tbl[tier] || tbl.vency;
+  }
+
+  root.VencyPrecio = {
+    lista: precioLista,
+    /* { pct, hasta } si está en liquidación hoy (hora de Costa Rica), o null. */
+    liq: function (id) {
+      var l = Object.prototype.hasOwnProperty.call(_liq, id) ? _liq[id] : null;
+      return l && l.hasta >= new Date(Date.now() - 6 * 3600000).toISOString().slice(0, 10) ? l : null;
+    },
+    rebajar: function (precio, l) { return l ? Math.floor(precio * (100 - l.pct) / 10000) * 100 : precio; },
+    unidad: function (id, fmt, tier) { return this.rebajar(precioLista(fmt, tier), this.liq(id)); },
+    /* Precio para mostrar: con liquidación, el anterior tachado y el nuevo. */
+    html: function (id, fmt, tier) {
+      var antes = precioLista(fmt, tier), ahora = this.unidad(id, fmt, tier);
+      if (ahora === antes) return root.fmtCRC(antes);
+      return '<s class="precio-antes"><span class="sr-only">Precio anterior </span>' + root.fmtCRC(antes) + '</s> ' +
+        '<span class="precio-ahora"><span class="sr-only">Precio en liquidación </span>' + root.fmtCRC(ahora) + '</span>';
+    },
+    /* Total de los decants del carrito y cuánto se ahorra frente al precio por unidad.
+     * Cada 3 del mismo nivel valen el precio de set; los que están en liquidación
+     * salen del set cuando eso le conviene al cliente. */
+    decants: function (sel) {
+      var self = this, porNivel = {}, lista = 0, total = 0, conLiq = false;
+      sel.forEach(function (s) {
+        var t = s.type || s.cat || 'vency';
+        (porNivel[t] = porNivel[t] || []).push(self.unidad(s.id, 'decant', t));
+        lista += precioLista('decant', t);
+        if (self.liq(s.id)) conLiq = true;
+      });
+      Object.keys(porNivel).forEach(function (t) {
+        var u = porNivel[t].sort(function (a, b) { return a - b; });
+        var decant = precioLista('decant', t), set3 = root.VENCY_PRICES.set3[t] || root.VENCY_PRICES.set3.vency;
+        var mejor = Infinity, sueltos = 0;
+        for (var k = 0; k <= u.length; k++) {
+          var n = u.length - k;
+          mejor = Math.min(mejor, sueltos + Math.floor(n / 3) * set3 + (n % 3) * decant);
+          if (u[k] >= decant) break;
+          sueltos += u[k];
+        }
+        total += mejor;
+      });
+      return { total: total, ahorro: lista - total, conLiq: conLiq };
+    },
+    /* Para el texto del pedido: que quien lo recibe sepa por qué el precio es menor. */
+    nota: function (id) { var l = this.liq(id); return l ? ' (liquidación −' + l.pct + '%)' : ''; },
+    fecha: function (iso) {
+      return new Date(iso + 'T12:00:00').toLocaleDateString('es-CR', { day: 'numeric', month: 'long', year: 'numeric' });
+    },
+    /* Reemplaza las liquidaciones conocidas (respuesta del servidor). */
+    usar: function (items) {
+      _liq = items || {};
+      try { localStorage.setItem(LIQ_KEY, JSON.stringify(_liq)); } catch (e) {}
+      actualizarPreciosGuardados();
+      root.dispatchEvent(new CustomEvent('vency-cart-update'));
+    },
+    refrescar: function () {
+      return fetch('/api/catalog-liquidacion', { cache: 'no-store' })
+        .then(function (r) { if (!r.ok) throw r; return r.json(); })
+        .then(function (d) { if (JSON.stringify(d.items) !== JSON.stringify(_liq)) root.VencyPrecio.usar(d.items); })
+        .catch(function () { /* sin conexión: sigue la copia, que vence por fecha */ });
+    }
+  };
+
   /* El carrito guarda el precio de cada frasco. Si los precios cambiaron desde
    * que se guardó, lo pone al día: el servidor cobra siempre el precio actual.
    * Un pedido ya enviado por WhatsApp (pending, 24 h) conserva el suyo. */
-  (function actualizarPreciosGuardados() {
+  function actualizarPreciosGuardados() {
     try {
       var cart = JSON.parse(localStorage.getItem('vency_cart_v1'));
       if (!cart || !Array.isArray(cart.bottles)) return;
@@ -661,18 +736,21 @@
       var cambio = false;
       cart.bottles.forEach(function (b) {
         var tbl = root.VENCY_PRICES[b.fmt === '30ml' ? 'b30' : 'b100'];
-        var vigente = Object.keys(tbl).some(function (t) { return tbl[t] === b.price; });
-        if (vigente) return;
-        b.price = tbl[b.type] || tbl.vency;
+        /* Carritos viejos sin nivel: se deduce del precio que guardaron. */
+        if (!b.type) b.type = Object.keys(tbl).filter(function (t) { return tbl[t] === b.price; })[0] || 'vency';
+        var vigente = root.VencyPrecio.unidad(b.id, b.fmt, b.type);
+        if (vigente === b.price) return;
+        b.price = vigente;
         cambio = true;
       });
       if (cambio) localStorage.setItem('vency_cart_v1', JSON.stringify(cart));
     } catch (e) { /* carrito dañado o sin almacenamiento */ }
-  })();
+  }
+  actualizarPreciosGuardados();
+  root.VencyPrecio.listo = root.VencyPrecio.refrescar();
 
   root.VencyCart = {
     KEY: 'vency_cart_v1',
-    PRICE: { '30ml': root.VENCY_PRICES.b30.vency, '100ml': root.VENCY_PRICES.b100.vency },
     addItem: function (frag, fmt) {
       if (!frag) return;
       try {
@@ -688,8 +766,7 @@
           if (found) { found.qty = (found.qty || 1) + 1; }
           else {
             /* Precio según el nivel de la fragancia (el mismo que muestra el selector y cobra el servidor). */
-            var tbl = root.VENCY_PRICES[fmt === '30ml' ? 'b30' : 'b100'];
-            cart.bottles.push({ id: frag.id, name: frag.name, type: frag.cat || 'vency', fmt: fmt, price: tbl[frag.cat] || this.PRICE[fmt], qty: 1 });
+            cart.bottles.push({ id: frag.id, name: frag.name, type: frag.cat || 'vency', fmt: fmt, price: root.VencyPrecio.unidad(frag.id, fmt, frag.cat), qty: 1 });
           }
         }
         localStorage.setItem(this.KEY, JSON.stringify(cart));
