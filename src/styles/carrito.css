@@ -78,6 +78,7 @@
 /* display:flex overrides UA [hidden]{display:none} — restore it explicitly */
 .carrito[hidden],
 .carrito-empty[hidden],
+.carrito__total-row[hidden],
 .carrito-sent[hidden] { display: none; }
 
 .carrito {
