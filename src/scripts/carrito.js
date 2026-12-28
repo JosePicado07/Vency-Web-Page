@@ -543,6 +543,7 @@
         // Una liquidación empezó o terminó con el carrito abierto: se muestra el total nuevo antes de enviar.
         load(); render();
         if (waBtn.getAttribute('href') !== href) {
+          totalEl.scrollIntoView({ block: 'center' });
           window.makeToast('Los precios cambiaron. Revisá el total antes de enviar.', '', 5000);
           return;
         }

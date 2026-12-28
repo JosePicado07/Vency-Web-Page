@@ -3123,3 +3123,49 @@ a.coll-block:hover .coll-block__cta {
 /* Precio en liquidación (VencyPrecio.html): ficha, tarjeta y carrito */
 .precio-antes { color: var(--ink-muted); }
 .precio-ahora { font-weight: 700; color: var(--volcanic-ink); }
+
+/* === TOAST (replacement notice, etc.) === */
+.vency-toast {
+  position: fixed;
+  bottom: calc(var(--tray-h, 80px) + 12px);
+  left: 50%;
+  transform: translateX(-50%) translateY(6px);
+  background: var(--volcanic-ink);
+  color: var(--botanical-parchment);
+  font-family: 'Manrope', sans-serif;
+  font-size: 0.75rem;
+  font-weight: 500;
+  padding: 0.45rem 1rem;
+  border: 1px solid oklch(97% 0.004 90 / 0.35); /* se distingue sobre el pie oscuro */
+  border-radius: 3px;
+  opacity: 0;
+  transition: opacity 0.2s, transform 0.2s;
+  z-index: 200;
+  pointer-events: none;
+  width: max-content;
+  max-width: calc(100vw - 2rem);
+  text-align: center;
+}
+.vency-toast--in {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+.vency-toast--undo {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+.vency-toast__undo {
+  background: none;
+  border: none;
+  color: var(--warm-ochre);
+  font-family: 'Manrope', sans-serif;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  cursor: pointer;
+  padding: 0;
+  flex-shrink: 0;
+}
