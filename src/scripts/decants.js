@@ -62,11 +62,10 @@
   }
 
   var _P           = window.VENCY_PRICES;
-  var BOTTLE_PRICE = { '30ml': _P.b30.vency, '100ml': _P.b100.vency };
+  var P            = window.VencyPrecio;
   var BOTTLE_LABEL = { '30ml': '30 ml', '100ml': '100 ml' };
-  /* Nivel de precio de un decant; mismo cálculo que carrito.js y el servidor. */
+  /* Nivel de precio de un decant. */
   function tierOf(s)        { return s.type || s.cat || 'vency'; }
-  function priceForType(t)  { return _P.decant[t] || _P.decant.vency; }
   function setForType(t)    { return _P.set3[t]   || _P.set3.vency; }
 
   var generateRef = window.generateRef;
@@ -128,13 +127,7 @@
   function decantComplete() { return selection.length === 3; }
   function decantPartial()  { return selection.length === 1 || selection.length === 2; }
   function bottlesTotal()   { return bottles.reduce(function (s, b) { return s + b.price * (b.qty || 1); }, 0); }
-  function decantCost() {
-    var groups = {};
-    selection.forEach(function (s) { var t = tierOf(s); groups[t] = (groups[t] || 0) + 1; });
-    return Object.keys(groups).reduce(function (sum, t) {
-      return sum + Math.floor(groups[t] / 3) * setForType(t) + (groups[t] % 3) * priceForType(t);
-    }, 0);
-  }
+  function decantCost()     { return P.decants(selection).total; }
   function cartTotal()      { return decantCost() + bottlesTotal(); }
   function canCheckout()    { return selection.length > 0 || bottles.length > 0; }
 
@@ -166,10 +159,10 @@
     updateUI();
   }
 
-  function handleBottleClick(id, name, fmt, price) {
+  function handleBottleClick(id, name, fmt, cat) {
     var idx = bottleIndex(id, fmt);
     if (idx >= 0) bottles.splice(idx, 1);
-    else bottles.push({ id: id, name: name, fmt: fmt, price: price || BOTTLE_PRICE[fmt], qty: 1 });
+    else bottles.push({ id: id, name: name, fmt: fmt, type: cat || 'vency', price: P.unidad(id, fmt, cat), qty: 1 });
     updateUI();
   }
 
@@ -180,7 +173,7 @@
     } else if (idx >= 0) {
       bottles[idx].qty = qty;
     } else {
-      bottles.push({ id: id, name: name, fmt: fmt, price: BOTTLE_PRICE[fmt], qty: qty });
+      bottles.push({ id: id, name: name, fmt: fmt, type: 'vency', price: P.unidad(id, fmt, 'vency'), qty: qty });
     }
     updateUI();
   }
@@ -324,7 +317,7 @@
     /* hint — bundle nudge when partial */
     var trayHint = tray.querySelector('.js-tray-hint');
     if (trayHint) {
-      if (decantPartial()) {
+      if (decantPartial() && !P.decants(selection).conLiq) {
         var r = 3 - dCount;
         trayHint.textContent = 'Añadí ' + r + (r === 1 ? ' más' : ' más') + ' y armá el set' +
           (selection.every(function (s) { return tierOf(s) === tierOf(selection[0]); }) ? ' por ' + colones(setForType(tierOf(selection[0]))) : '');
@@ -376,15 +369,15 @@
                    wa: 'Set de 3 Decants (10 ml): ' + selectionNames() });
     } else if (decantPartial()) {
       selection.forEach(function (s) {
-        items.push({ name: s.name + ' · Decant 10 ml', sub: '', price: priceForType(tierOf(s)),
-                     wa: s.name + ' · Decant 10 ml' });
+        items.push({ name: s.name + ' · Decant 10 ml', sub: '', price: P.unidad(s.id, 'decant', tierOf(s)),
+                     wa: s.name + ' · Decant 10 ml' + P.nota(s.id) });
       });
     }
     bottles.forEach(function (b) {
       var qty   = b.qty || 1;
       var qtySfx = qty > 1 ? ' ×' + qty : '';
       items.push({ name: b.name + ' · Frasco ' + BOTTLE_LABEL[b.fmt] + qtySfx, sub: '', price: b.price * qty,
-                   wa: b.name + ' · Frasco ' + BOTTLE_LABEL[b.fmt] + qtySfx });
+                   wa: b.name + ' · Frasco ' + BOTTLE_LABEL[b.fmt] + P.nota(b.id) + qtySfx });
     });
     return items;
   }
@@ -545,7 +538,7 @@
     block.querySelectorAll('.fmt-rail__buy-btn[data-fmt]').forEach(function (btn) {
       btn.addEventListener('click', function () {
         if (btn.disabled) return;
-        handleBottleClick(id, name, btn.dataset.fmt, btn.dataset.price ? +btn.dataset.price : undefined);
+        handleBottleClick(id, name, btn.dataset.fmt, cat);
       });
     });
   });

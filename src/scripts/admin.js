@@ -4,8 +4,12 @@
   var EXEC_URL      = 'https://script.google.com/macros/s/AKfycbzWaJCz7Db-SG9a_RqeCyksJ92VndoAa-uXfJnEfqEfaMe45Xle48H-jsJg8Aj2lNLu/exec';
   var TOKEN_KEY     = 'vency_seller_token';
   var _P        = window.VENCY_PRICES;
-  function priceForCat(cat) { return _P.decant[cat] || _P.decant.vency; }
-  function setForCat(cat)   { return _P.set3[cat]   || _P.set3.vency; }
+  var P         = window.VencyPrecio;
+  /* Un perfume fijo que el admin editó se vende en la web con otro id: ahí está su liquidación. */
+  var _webId    = {};
+  function liqDe(id)       { return P.liq(_webId[id] || id); }
+  function notaLiq(id)     { return P.nota(_webId[id] || id); }
+  function decantPrice(s)  { return P.rebajar(P.lista('decant', s.cat), liqDe(s.id)); }
   var B30_PRICE     = _P.b30;
   var B100_PRICE    = _P.b100;
   var CAL_GREEN = 50000;   /* ₡1.5M / 30 days — good day */
@@ -335,15 +339,8 @@
   var generateRef = window.generateRef;
 
   function decantTotal() {
-    // Group by cat, apply set pricing within each group
-    var groups = {};
-    selection.forEach(function (s) { var c = s.cat || 'vency'; groups[c] = (groups[c] || 0) + 1; });
-    var tot = 0;
-    Object.keys(groups).forEach(function (c) {
-      var n = groups[c];
-      tot += Math.floor(n / 3) * setForCat(c) + (n % 3) * priceForCat(c);
-    });
-    return tot;
+    // Precio de set y liquidación: misma cuenta que la tienda
+    return P.decants(selection.map(function (s) { return { id: _webId[s.id] || s.id, type: s.cat }; })).total;
   }
 
   function cartTotal() {
@@ -355,20 +352,19 @@
   function buildItems() {
     var items = [];
     if (selection.length === 3 && selection.every(function (s) { return (s.cat || 'vency') === (selection[0].cat || 'vency'); })) {
-      var cat = selection[0].cat || 'vency';
       var names = selection.map(function (s) {
-        return s.name + (s.pct ? ' (' + s.pct + '%)' : '');
+        return s.name + notaLiq(s.id) + (s.pct ? ' (' + s.pct + '%)' : '');
       }).join(', ');
-      items.push({ label: 'Set de 3 Decants (10 ml): ' + names, price: setForCat(cat) });
+      items.push({ label: 'Set de 3 Decants (10 ml): ' + names, price: decantTotal() });
     } else {
       selection.forEach(function (s) {
         var c = s.pct ? ' \xb7 ' + concLabel(s.pct) + ' (' + s.pct + '%)' : '';
-        items.push({ label: s.name + ' \xb7 Decant 10 ml' + c, price: priceForCat(s.cat || 'vency') });
+        items.push({ label: s.name + ' \xb7 Decant 10 ml' + notaLiq(s.id) + c, price: decantPrice(s) });
       });
     }
     bottles.forEach(function (b) {
       var c = b.pct ? ' \xb7 ' + concLabel(b.pct) + ' (' + b.pct + '%)' : '';
-      items.push({ label: b.name + ' \xb7 Frasco ' + (b.fmt === '30ml' ? '30 ml' : '100 ml') + c, price: b.price });
+      items.push({ label: b.name + ' \xb7 Frasco ' + (b.fmt === '30ml' ? '30 ml' : '100 ml') + notaLiq(b.id) + c, price: b.price });
     });
     return items;
   }
@@ -574,6 +570,7 @@
       var k = keyFor(e.brand || '', e.name);
       var idx = staticIdx[k];
       if (idx !== undefined) {
+        _webId[staticAll[idx].id] = e.id;
         if (e.imageId) staticAll[idx].image = '/api/catalog-image/' + e.imageId;
       } else {
         newKv.push({
@@ -1337,7 +1334,7 @@
     var idx = bottles.findIndex(function (b) { return b.id === id && b.fmt === fmt; });
     if (idx !== -1) { bottles.splice(idx, 1); }
     else {
-      var price = priceOverride !== undefined ? priceOverride : _P.b30.vency;
+      var price = P.rebajar(priceOverride !== undefined ? priceOverride : _P.b30.vency, liqDe(id));
       bottles.push({ id: id, name: name, fmt: fmt, price: price, invKey: ik, pct: defaultPct(id) });
     }
     syncCart();
@@ -1513,9 +1510,7 @@
     var isSet = selection.length === 3;
 
     if (isSet) {
-      var setCat = selection.every(function (s) { return (s.cat||'vency') === (selection[0].cat||'vency'); })
-        ? (selection[0].cat || 'vency') : null;
-      var setPrice = setCat ? setForCat(setCat) : decantTotal();
+      var setPrice = decantTotal();
       var hdr = document.createElement('div');
       hdr.className = 'admin-panel__set-row';
       hdr.innerHTML = '<span>Set de 3 Decants (10 ml)</span>' +
@@ -1530,8 +1525,8 @@
       var hasInv = !!inventory[s.id];
       el.innerHTML =
         '<div class="panel-item__head">' +
-          '<span class="panel-item__name">' + escapeHtml_(s.name) + '</span>' +
-          (!isSet ? '<span class="admin-panel__line-price">' + colones(priceForCat(s.cat || 'vency')) + '</span>' : '') +
+          '<span class="panel-item__name">' + escapeHtml_(s.name + notaLiq(s.id)) + '</span>' +
+          (!isSet ? '<span class="admin-panel__line-price">' + colones(decantPrice(s)) + '</span>' : '') +
         '</div>' +
         (hasInv ? concPickerHtml(s.pct, 'decant', idx) + oilCostHtml(s.pct, 10, 'decant', idx) : '');
       panelSummary.appendChild(el);
@@ -1546,7 +1541,7 @@
       el.innerHTML =
         '<div class="panel-item__head">' +
           '<div><span class="panel-item__name">' + escapeHtml_(b.name) + '</span>' +
-          '<span class="panel-item__sub">Frasco ' + (b.fmt === '30ml' ? '30 ml' : '100 ml') + '</span></div>' +
+          '<span class="panel-item__sub">Frasco ' + (b.fmt === '30ml' ? '30 ml' : '100 ml') + notaLiq(b.id) + '</span></div>' +
           '<span class="admin-panel__line-price">' + colones(b.price) + '</span>' +
         '</div>' +
         (hasInv ? concPickerHtml(b.pct, 'bottle', idx) + oilCostHtml(b.pct, fmtMl, 'bottle', idx) : '');
@@ -2163,6 +2158,84 @@
     return box;
   }
 
+  // Liquidación: descuento hasta una fecha. Nada cambia en la tienda hasta tocar el botón.
+  function buildLiquidacion(item, onChange) {
+    var sec = el('section', 'sol-sec');
+    var actual = P.liq(item.id);
+    var pct = actual ? actual.pct : 20;
+
+    var wrap = el('label', 'sol-switch sol-switch--row');
+    var sw = el('input', 'sol-show-archived-toggle'); sw.type = 'checkbox'; sw.setAttribute('role', 'switch'); sw.checked = !!actual;
+    wrap.appendChild(sw); wrap.appendChild(el('span', null, 'Poner en liquidaci\u00F3n'));
+    sec.appendChild(el('h4', 'sol-sec__title', 'Liquidaci\u00F3n'));
+    sec.appendChild(wrap);
+
+    var box = el('div', 'sol-liq');
+    var seg = el('div', 'sol-seg'); seg.setAttribute('role', 'radiogroup'); seg.setAttribute('aria-label', 'Descuento');
+    var btns = [20, 30, 40, 50].map(function (n) {
+      var b = el('button', 'sol-seg__btn', '\u2212' + n + '%'); b.type = 'button'; b.setAttribute('role', 'radio');
+      b.addEventListener('click', function () { pct = n; paint(); });
+      seg.appendChild(b); return b;
+    });
+    box.appendChild(seg);
+
+    var fechaWrap = el('label', 'sol-liq__fecha', '\u00DAltimo d\u00EDa ');
+    var fecha = el('input'); fecha.type = 'date'; fecha.required = true;
+    function enDias(n) { return new Date(Date.now() - 6 * 3600000 + n * 86400000).toISOString().slice(0, 10); }
+    fecha.min = enDias(0); fecha.max = enDias(90);
+    fecha.value = actual ? actual.hasta : enDias(14);
+    fecha.addEventListener('change', paint);
+    fechaWrap.appendChild(fecha);
+    box.appendChild(fechaWrap);
+
+    var precios = el('div', 'sol-liq__precios');
+    box.appendChild(precios);
+    box.appendChild(el('div', 'sol-sec__hint', 'La tienda muestra el precio anterior tachado, el nuevo y la fecha. Al d\u00EDa siguiente vuelve solo al precio normal. Tenga producto suficiente para esas fechas.'));
+    var ok = el('button', 'sol-btn sol-btn--edit'); ok.type = 'button';
+    box.appendChild(ok);
+    sec.appendChild(box);
+
+    function paint() {
+      actual = P.liq(item.id);
+      box.hidden = !sw.checked;
+      btns.forEach(function (b, i) { var on = [20, 30, 40, 50][i] === pct; b.classList.toggle('is-on', on); b.setAttribute('aria-checked', String(on)); });
+      var tier = item._type === 'vency' ? 'vency' : item.cat;
+      precios.innerHTML = '';
+      [['decant', 'Decant'], ['30ml', '30 ml'], ['100ml', '100 ml']].forEach(function (f) {
+        var antes = P.lista(f[0], tier), r = el('div');
+        r.appendChild(el('span', null, f[1]));
+        r.appendChild(el('s', null, colones(antes)));
+        r.appendChild(el('strong', null, colones(P.rebajar(antes, { pct: pct }))));
+        precios.appendChild(r);
+      });
+      var igual = actual && actual.pct === pct && actual.hasta === fecha.value;
+      ok.textContent = igual ? 'Activa en la tienda' : actual ? 'Guardar cambios' : 'Activar liquidaci\u00F3n';
+      ok.disabled = !!igual || !fecha.checkValidity();
+    }
+
+    function enviar(datos, msg) {
+      sw.disabled = ok.disabled = true;
+      datos.id = item.id; datos.tok = token;
+      fetch('/api/catalog-liquidacion', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(datos)
+      }).then(function (r) { if (!r.ok) throw r; return r.json(); })
+        .then(function (d) { P.usar(d.items); showToast(msg); onChange(); })
+        .catch(function (r) { sw.checked = !!P.liq(item.id); showToast(adminErrorMsg(r), true); })
+        .then(function () { sw.disabled = false; paint(); });
+    }
+    sw.addEventListener('change', function () {
+      if (!sw.checked && P.liq(item.id)) enviar({ activo: false }, item.name + ' volvi\u00F3 a su precio normal');
+      else paint();
+    });
+    ok.addEventListener('click', function () {
+      enviar({ activo: true, pct: pct, hasta: fecha.value }, item.name + ' est\u00E1 en liquidaci\u00F3n hasta el ' + P.fecha(fecha.value));
+    });
+    paint();
+    return sec;
+  }
+
   // Panel desplegable: la fila de estado se ve siempre; las secciones se abren para editar.
   function buildWebInfo(item) {
     var tg = _tags[item.id] || {};
@@ -2176,6 +2249,8 @@
       sum.innerHTML = '';
       var chips = el('span', 'sol-web__chips');
       if (_anuncio === item.id) chips.appendChild(chip('Anunciado', 'nuevo'));
+      var lq = P.liq(item.id);
+      if (lq) chips.appendChild(chip('Liquidaci\u00F3n \u2212' + lq.pct + '%', 'liq'));
       if (state.nuevo) chips.appendChild(chip('Nuevo', 'nuevo'));
       if (state.temporada) chips.appendChild(chip(SEASONS.filter(function (s) { return s[0] === state.temporada; })[0][1], 'season'));
       var rv = _reviews[item.id] || [];
@@ -2231,6 +2306,7 @@
     _anuncioPaint[item.id] = function () { an.checked = _anuncio === item.id; refresh(); };
     an.checked = _anuncio === item.id;
     body.appendChild(sec1);
+    body.appendChild(buildLiquidacion(item, refresh));
 
     // 2) A qué huele
     var sec2 = el('section', 'sol-sec');
@@ -2830,7 +2906,8 @@
     fetch('/api/catalog-archive').then(function (r) { return r.json(); }).catch(function () { return {}; }),
     fetch('/api/catalog-tags').then(function (r) { return r.json(); }).catch(function () { return {}; }),
     fetch('/api/catalog-reviews').then(function (r) { return r.json(); }).catch(function () { return {}; }),
-    fetch('/api/catalog-anuncio').then(function (r) { return r.json(); }).catch(function () { return {}; })
+    fetch('/api/catalog-anuncio').then(function (r) { return r.json(); }).catch(function () { return {}; }),
+    P.listo
   ]).then(function (results) {
     _kvCatalogEntries = Array.isArray(results[0]) ? results[0] : [];
     _tags = (results[3] && results[3].tags) || {};

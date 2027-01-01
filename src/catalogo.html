@@ -18,11 +18,11 @@
   <link rel="preload" href="/assets/fonts/bitter-900.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/assets/fonts/manrope-400.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="styles/fonts.css">
-  <link rel="stylesheet" href="styles/styles.css?v=80">
+  <link rel="stylesheet" href="styles/styles.css?v=81">
   <link rel="stylesheet" href="styles/catalogo.css?v=61">
-  <link rel="stylesheet" href="styles/catalog-entry.css?v=59">
+  <link rel="stylesheet" href="styles/catalog-entry.css?v=60">
   <link rel="stylesheet" href="styles/format-rail.css?v=51">
-  <link rel="stylesheet" href="styles/decants.css?v=54">
+  <link rel="stylesheet" href="styles/decants.css?v=55">
   <link rel="stylesheet" href="styles/coleccion.css?v=70">
 </head>
 <body class="page-catalogo">
@@ -96,6 +96,7 @@
               Filtrar
               <span class="cat-filters__badge js-filter-badge" hidden></span>
             </button>
+            <button class="cat-filters__toggle cat-filters__liq js-filter-liq" type="button" aria-pressed="false" hidden>Liquidación</button>
             <label class="sr-only" for="cat-search">Buscar fragancia o marca</label>
             <input class="cat-search-input cat-filters__search" type="search" id="cat-search"
               placeholder="Buscar fragancia o marca…" autocomplete="off" spellcheck="false">
@@ -313,6 +314,7 @@
           <span class="fmt-option__price" id="js-fmt-price-100ml">¢26.900</span>
         </label>
       </div>
+      <p class="fmt-liq" id="js-fmt-liq" hidden></p>
       <button class="fmt-modal__confirm js-fmt-confirm" type="button" disabled>Añadir al carrito</button>
       </div>
       <div class="fmt-tabs__panel js-fmt-panel" data-panel="resenas" hidden>
@@ -382,13 +384,13 @@
     </svg>
   </button>
 
-  <script defer src="scripts/fragrance-data.js?v=64"></script>
+  <script defer src="scripts/fragrance-data.js?v=65"></script>
   <script defer src="scripts/nav.js?v=59"></script>
   <script defer src="scripts/scroll.js?v=52"></script>
   <script defer src="scripts/catalogo-data.js?v=53"></script>
   <script defer src="scripts/stories-data.js?v=2"></script>
-  <script defer src="scripts/catalogo.js?v=109"></script>
-  <script defer src="scripts/decants.js?v=65"></script>
+  <script defer src="scripts/catalogo.js?v=110"></script>
+  <script defer src="scripts/decants.js?v=66"></script>
   <!-- -- SHARED OVERLAYS ---------------------------------------- -->
 
   <!-- Search -->
@@ -439,7 +441,7 @@
   </div>
 
   <script src="scripts/search.js?v=54" defer></script>
-  <script src="scripts/cart-drawer.js?v=16" defer></script>
+  <script src="scripts/cart-drawer.js?v=17" defer></script>
   <script src="scripts/wa-float.js" defer></script>
   <script src="scripts/anuncio.js?v=1" defer></script>
 </body>

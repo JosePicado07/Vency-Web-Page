@@ -239,6 +239,7 @@
     .sol-chip { display: inline-block; font-size: .66rem; font-weight: 700; letter-spacing: .03em; padding: .14rem .5rem; border-radius: 999px; background: #efe9db; color: #5a4a30; white-space: nowrap; }
     .sol-chip--note { font-weight: 500; background: #f2eee4; color: #4a463d; }
     .sol-chip--nuevo { background: #9c5b2e; color: #fff; }
+    .sol-chip--liq { background: var(--volcanic-ink); color: #fff; }
     .sol-chip--season { background: #f6e3c8; color: #8a4f23; }
     .sol-chip--rating { background: #fff3d6; color: #8a5a00; }
     .sol-chip--ok { background: #ddefd9; color: #2f6b2f; }
@@ -264,6 +265,16 @@
     .sol-seg__btn { border: 0; background: #fff; font: inherit; font-size: .74rem; font-weight: 600; padding: .5rem .8rem; min-height: 40px; cursor: pointer; color: #4a463d; white-space: nowrap; }
     .sol-seg__btn.is-on { background: #9c5b2e; color: #fff; }
     @media (max-width: 480px) { .sol-seg { grid-template-columns: repeat(2, 1fr); width: 100%; } }
+    .sol-liq { display: grid; gap: .65rem; margin-top: .3rem; }
+    .sol-liq[hidden] { display: none; }
+    .sol-liq__fecha { display: flex; align-items: center; justify-content: space-between; gap: .75rem; font-size: .8rem; font-weight: 600; }
+    .sol-liq__fecha input { font: inherit; font-size: .85rem; font-weight: 400; min-height: 44px; padding: .4rem .6rem; border: 1px solid #d6cdb8; border-radius: 8px; background: #fff; }
+    .sol-liq__precios { display: grid; gap: .3rem; padding: .65rem .75rem; background: #faf6ec; border-radius: 10px; font-size: .8rem; }
+    .sol-liq__precios > div { display: grid; grid-template-columns: 1fr auto 4.5rem; gap: .75rem; }
+    .sol-liq__precios s { color: var(--ink-muted); }
+    .sol-liq__precios strong { text-align: right; }
+    .sol-liq .sol-btn { min-height: 44px; }
+    .sol-liq .sol-btn:disabled { opacity: .55; cursor: default; }
     .sol-card__hist { width: 100%; margin-top: .4rem; font: inherit; font-size: .75rem; padding: .35rem .5rem; border: 1px solid #c9c4b8; border-radius: 6px; background: #fff; color: var(--volcanic-ink); resize: vertical; }
     .sol-card__hist.is-draft { background: #faf6ec; font-style: italic; }
     .sol-web .sol-card__hist { margin-top: 0; font-size: .82rem; line-height: 1.45; padding: .55rem .65rem; }
@@ -944,10 +955,10 @@
     </svg>
   </button>
 
-  <script src="scripts/fragrance-data.js?v=64"></script>
+  <script src="scripts/fragrance-data.js?v=65"></script>
   <script src="scripts/catalogo-data.js?v=53"></script>
   <script src="scripts/stories-data.js?v=2"></script>
-  <script src="scripts/admin.js?v=47"></script>
+  <script src="scripts/admin.js?v=48"></script>
   <!-- PWA install bottom sheet -->
   <div class="pwa-install" id="js-pwa-install" hidden role="dialog" aria-modal="true" aria-label="Instalar aplicación">
     <div class="pwa-install__backdrop" id="js-pwa-backdrop"></div>
