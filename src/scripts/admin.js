@@ -2078,7 +2078,12 @@
               })
               .catch(function () {});
           } else {
-            statusEl.textContent = 'Error al guardar. Intentá de nuevo.';
+            var addErrMsgs = {
+              unauthorized: 'Sesión vencida. Volvé a entrar con el código.',
+              admin_not_configured: 'El servidor no tiene configurado el código de admin.',
+              invalid_image: 'La foto no sirve. Usá JPG, PNG o WebP de menos de 5 MB.'
+            };
+            statusEl.textContent = addErrMsgs[res.error] || ('Error al guardar (' + (res.error || 'sin detalle') + '). Intentá de nuevo.');
             statusEl.style.color = 'var(--state-error)';
             statusEl.hidden = false;
           }
